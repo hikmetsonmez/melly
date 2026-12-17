@@ -45,11 +45,28 @@ const mediaBetaAi = new GoogleGenAI({
   },
 });
 
-const CHAT_MODEL_MAP: Record<string, { model: string; thinkingLevel?: 'low' | 'medium' }> = {
-  fast: { model: 'gemini-3.5-flash-lite' },
-  balanced: { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
-  deep: { model: 'gemini-4-neon', thinkingLevel: 'medium' },
-  reasoning: { model: 'gemini-4-carbon', thinkingLevel: 'medium' },
+interface ChatModelSpec {
+  model: string;
+  thinkingLevel?: 'low' | 'medium';
+}
+
+const CHAT_MODEL_MAP: Record<string, { primary: ChatModelSpec; fallback: ChatModelSpec }> = {
+  fast: {
+    primary: { model: 'gemini-3.5-flash-lite' },
+    fallback: { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
+  },
+  balanced: {
+    primary: { model: 'gemini-4-hydrogen', thinkingLevel: 'low' },
+    fallback: { model: 'gemini-3.5-flash-lite' },
+  },
+  deep: {
+    primary: { model: 'gemini-4-hydrogen', thinkingLevel: 'medium' },
+    fallback: { model: 'gemini-3.5-flash-lite' },
+  },
+  reasoning: {
+    primary: { model: 'gemini-4-hydrogen', thinkingLevel: 'medium' },
+    fallback: { model: 'gemini-3.5-flash-lite' },
+  },
 };
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
@@ -452,7 +469,16 @@ interface CachedConditionEntry {
 const conditionsCache = new Map<string, CachedConditionEntry>();
 const CONDITIONS_CACHE_TTL_MS = 10 * 60 * 1000;
 
-function extractApiError(err: unknown, lang: AppLang = 'en'): { status: number; message: string } {
+type ApiErrorCode =
+  | 'CREDITS_DEPLETED'
+  | 'API_KEY_INVALID'
+  | 'RATE_LIMIT'
+  | 'UPSTREAM_ERROR';
+
+function extractApiError(
+  err: unknown,
+  lang: AppLang = 'en',
+): { status: number; message: string; code: ApiErrorCode } {
   const fallback =
     lang === 'tr'
       ? 'İsteğiniz işlenirken beklenmeyen bir sunucu hatası oluştu.'
@@ -470,31 +496,53 @@ function extractApiError(err: unknown, lang: AppLang = 'en'): { status: number; 
       typeof record.message === 'string' && record.message.trim().length > 0
         ? record.message
         : fallback;
+
+    if (
+      status === 402 ||
+      rawMessage.toLowerCase().includes('prepayment credits') ||
+      rawMessage.toLowerCase().includes('credits are depleted')
+    ) {
+      return {
+        status: 402,
+        code: 'CREDITS_DEPLETED',
+        message:
+          lang === 'tr'
+            ? 'Bağlı Gemini API projesinin kredisi tükendi. Canlı AI için Settings > Secrets üzerinden aktif bir anahtar veya kredi tanımlayabilirsiniz.'
+            : lang === 'de'
+              ? 'Das Guthaben des verbundenen Gemini-API-Projekts ist aufgebraucht. Hinterlege unter Settings > Secrets einen aktiven Schlüssel oder lade Guthaben auf.'
+              : 'The attached Gemini API project credits are depleted. Add funds or select an active key in Settings > Secrets to resume Live AI.',
+      };
+    }
+
     if (rawMessage.includes('API_KEY_INVALID') || status === 403) {
       return {
         status,
+        code: 'API_KEY_INVALID',
         message:
           lang === 'tr'
-            ? 'Gemini API anahtarı eksik veya geçersiz.'
+            ? 'Gemini API anahtarı eksik veya geçersiz. Settings > Secrets bölümünü kontrol edin.'
             : lang === 'de'
-              ? 'Der Gemini API-Schlüssel fehlt oder ist ungültig.'
-              : 'Gemini API key is missing or invalid.',
+              ? 'Der Gemini API-Schlüssel fehlt oder ist ungültig. Bitte prüfe Settings > Secrets.'
+              : 'Gemini API key is missing or invalid. Please check Settings > Secrets.',
       };
     }
+
     if (rawMessage.includes('RESOURCE_EXHAUSTED') || status === 429) {
       return {
         status: 429,
+        code: 'RATE_LIMIT',
         message:
           lang === 'tr'
-            ? 'İstek sınırına ulaşıldı. Lütfen kısa bir süre bekleyip tekrar deneyin.'
+            ? 'Canlı AI istek sınırına ulaşıldı. Kısa bir süre sonra tekrar deneyebilirsiniz.'
             : lang === 'de'
-              ? 'Anfragelimit erreicht. Bitte warte kurz und versuche es erneut.'
-              : 'Request limit reached. Please wait a moment and try again.',
+              ? 'Anfragelimit für Live-KI erreicht. Bitte versuche es gleich noch einmal.'
+              : 'Live AI rate limit reached. Please try again in a moment.',
       };
     }
-    return { status, message: rawMessage };
+
+    return { status, message: rawMessage, code: 'UPSTREAM_ERROR' };
   }
-  return { status: 500, message: fallback };
+  return { status: 500, message: fallback, code: 'UPSTREAM_ERROR' };
 }
 
 async function startServer() {
@@ -946,6 +994,7 @@ async function startServer() {
         body.spotContext && typeof body.spotContext === 'object'
           ? (body.spotContext as Record<string, unknown>)
           : null;
+      const rawCuratedContext = Array.isArray(body.curatedContext) ? body.curatedContext : [];
 
       if (!message) {
         res.status(400).json({ error: 'Please write a message.' });
@@ -956,12 +1005,22 @@ async function startServer() {
         return;
       }
       if (!process.env.GEMINI_API_KEY) {
-        res.status(503).json({ error: 'Gemini API key is not configured.' });
+        res.status(503).json({
+          error:
+            lang === 'tr'
+              ? 'Gemini API anahtarı yapılandırılmamış.'
+              : lang === 'de'
+                ? 'Der Gemini API-Schlüssel ist nicht konfiguriert.'
+                : 'Gemini API key is not configured.',
+          errorCode: 'API_KEY_INVALID',
+        });
         return;
       }
 
-      const modelSpec = CHAT_MODEL_MAP[modeKey];
-      const safeHistory = rawHistory
+      const modelPair = CHAT_MODEL_MAP[modeKey];
+
+      // Sanitize history: strip leading assistant turns (e.g. welcome greeting) and coalesce adjacent same-role turns
+      const filteredHistory = rawHistory
         .filter(
           (item): item is { role: 'user' | 'assistant'; text: string } =>
             Boolean(item) &&
@@ -972,6 +1031,27 @@ async function startServer() {
             ((item as Record<string, unknown>).text as string).trim().length > 0,
         )
         .slice(-14);
+
+      const firstUserIndex = filteredHistory.findIndex((item) => item.role === 'user');
+      const normalizedHistory: Array<{ role: 'user' | 'assistant'; text: string }> = [];
+      if (firstUserIndex >= 0) {
+        for (const turn of filteredHistory.slice(firstUserIndex)) {
+          const cleanText = turn.text.trim().slice(0, 1800);
+          const prev = normalizedHistory[normalizedHistory.length - 1];
+          if (prev && prev.role === turn.role) {
+            prev.text = `${prev.text}\n${cleanText}`.slice(0, 1800);
+          } else {
+            normalizedHistory.push({ role: turn.role, text: cleanText });
+          }
+        }
+      }
+      // Ensure we do not end history with a dangling user turn before appending the new user message
+      while (
+        normalizedHistory.length > 0 &&
+        normalizedHistory[normalizedHistory.length - 1].role === 'user'
+      ) {
+        normalizedHistory.pop();
+      }
 
       const responseLanguageDirective =
         lang === 'tr'
@@ -985,23 +1065,40 @@ async function startServer() {
           ? `\n\nThe traveler is currently viewing this destination page: "${spotContext.name}" (${String(spotContext.region ?? '')}, ${String(spotContext.category ?? '')}). If their question relates to this spot, prioritize specific local advice on timing, nearby restaurants/warungs, admission fees, transport, and etiquette.`
           : '';
 
+      const safeCuratedLines = rawCuratedContext
+        .filter(
+          (item): item is Record<string, unknown> =>
+            Boolean(item) && typeof item === 'object' && typeof (item as Record<string, unknown>).name === 'string',
+        )
+        .slice(0, 6)
+        .map(
+          (item) =>
+            `- ${String(item.name).slice(0, 80)} (${String(item.region ?? '').slice(0, 40)} · ${String(item.category ?? '').slice(0, 40)}): ${String(item.summary ?? '').slice(0, 140)}`,
+        );
+
+      const curatedGuideContext =
+        safeCuratedLines.length > 0
+          ? `\n\nRelevant curated destinations already in this app (reference exact names when recommending them so the traveler can tap their cards directly):\n${safeCuratedLines.join('\n')}`
+          : '';
+
       const systemInstruction =
         'You are a warm, trustworthy Local Bali Expert travel guide who knows every corner of Bali intimately. ' +
         `${responseLanguageDirective} ` +
         'Offer practical recommendations on itineraries, restaurants, local warungs, temple etiquette, traffic windows, IDR budgets, and hidden gems across all 9 Bali regions (Uluwatu, Ubud, Canggu, Seminyak, Nusa Penida/Lembongan/Ceningan, East Bali, North Bali & Kintamani, Sanur & Nusa Dua, and West Bali & Tabanan). ' +
         'Keep answers clear, scannable, and well-structured with short paragraphs or bullet points.' +
-        spotContextLine;
+        spotContextLine +
+        curatedGuideContext;
 
       const conversationSteps = [
-        ...safeHistory.map((turn) =>
+        ...normalizedHistory.map((turn) =>
           turn.role === 'assistant'
             ? {
                 type: 'model_output' as const,
-                content: [{ type: 'text' as const, text: turn.text.trim().slice(0, 1800) }],
+                content: [{ type: 'text' as const, text: turn.text }],
               }
             : {
                 type: 'user_input' as const,
-                content: [{ type: 'text' as const, text: turn.text.trim().slice(0, 1800) }],
+                content: [{ type: 'text' as const, text: turn.text }],
               },
         ),
         {
@@ -1010,30 +1107,56 @@ async function startServer() {
         },
       ];
 
-      const interaction = await ai.interactions.create({
-        model: modelSpec.model,
-        input: conversationSteps,
-        system_instruction: systemInstruction,
-        ...(modelSpec.thinkingLevel
-          ? { generation_config: { thinking_level: modelSpec.thinkingLevel } }
-          : {}),
-        store: false,
-      });
+      const callModel = async (spec: ChatModelSpec) =>
+        ai.interactions.create({
+          model: spec.model,
+          input: conversationSteps,
+          system_instruction: systemInstruction,
+          ...(spec.thinkingLevel
+            ? { generation_config: { thinking_level: spec.thinkingLevel } }
+            : {}),
+          store: false,
+        });
+
+      let interaction;
+      let modelUsed = modelPair.primary.model;
+      try {
+        interaction = await callModel(modelPair.primary);
+      } catch (primaryErr) {
+        const primaryApiErr = extractApiError(primaryErr, lang);
+        // Do not waste a second call on hard billing/key errors; fail fast and honestly
+        if (
+          primaryApiErr.code === 'CREDITS_DEPLETED' ||
+          primaryApiErr.code === 'API_KEY_INVALID'
+        ) {
+          throw primaryErr;
+        }
+        modelUsed = modelPair.fallback.model;
+        interaction = await callModel(modelPair.fallback);
+      }
 
       const reply = interaction.output_text?.trim();
       if (!reply) {
-        res.status(502).json({ error: 'Empty response from Bali guide. Please try again.' });
+        res.status(502).json({
+          error:
+            lang === 'tr'
+              ? 'Bali rehberinden boş yanıt döndü. Lütfen tekrar deneyin.'
+              : lang === 'de'
+                ? 'Leere Antwort vom Bali-Reiseführer. Bitte versuche es erneut.'
+                : 'Empty response from Bali guide. Please try again.',
+          errorCode: 'UPSTREAM_ERROR',
+        });
         return;
       }
 
       res.setHeader('Cache-Control', 'no-store');
       res.json({
         reply,
-        modelUsed: modelSpec.model,
+        modelUsed,
       });
     } catch (err) {
-      const { status, message } = extractApiError(err, lang);
-      res.status(status).json({ error: message });
+      const { status, message, code } = extractApiError(err, lang);
+      res.status(status).json({ error: message, errorCode: code });
     }
   });
 

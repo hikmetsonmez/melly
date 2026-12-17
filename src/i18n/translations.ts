@@ -420,7 +420,7 @@ export interface UiTranslationSchema {
     resetDefault: string;
     resetWithSpot: (name: string) => string;
     responseModeLabel: string;
-    modes: Array<{ id: 'fast' | 'balanced' | 'deep' | 'reasoning'; label: string; hint: string }>;
+    modes: Array<{ id: 'fast' | 'balanced' | 'local'; label: string; hint: string }>;
     typing: string;
     quickQuestionsLabel: string;
     defaultPrompts: string[];
@@ -434,6 +434,12 @@ export interface UiTranslationSchema {
     closeLabel: string;
     launcherLabel: string;
     unreachableError: string;
+    sourceAiLabel: string;
+    sourceLocalLabel: string;
+    aiNoticePrefix: string;
+    retryLiveAi: string;
+    openSpotHint: string;
+    recommendedPlacesLabel: string;
   };
   errorBoundary: {
     title: string;
@@ -880,10 +886,9 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       resetWithSpot: (name) => `New conversation started. Ask me anything about "${name}" or anywhere else in Bali.`,
       responseModeLabel: 'Response Mode',
       modes: [
-        { id: 'fast', label: 'Fast', hint: 'Quick concise reply' },
-        { id: 'balanced', label: 'Balanced', hint: 'Everyday guide' },
-        { id: 'deep', label: 'Deep', hint: 'Detailed routes & culture' },
-        { id: 'reasoning', label: 'Analysis', hint: 'Multi-day planning' },
+        { id: 'fast', label: 'Fast', hint: 'Quick Live AI reply' },
+        { id: 'balanced', label: 'Balanced', hint: 'Detailed Live AI guide' },
+        { id: 'local', label: 'Local Guide', hint: 'Instant 114-spot offline guide' },
       ],
       typing: 'Bali guide is typing...',
       quickQuestionsLabel: 'Quick Questions',
@@ -905,7 +910,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       openAria: 'Open Local Bali Expert chat guide',
       closeLabel: 'Close Guide',
       launcherLabel: 'Bali Guide',
-      unreachableError: 'Could not reach the Bali guide right now.',
+      unreachableError: 'Could not reach Live AI right now.',
+      sourceAiLabel: 'Live AI',
+      sourceLocalLabel: '114-Spot Local Guide',
+      aiNoticePrefix: 'Live AI is paused — answered via our 114-Spot Local Guide.',
+      retryLiveAi: 'Retry Live AI',
+      openSpotHint: 'Open place details',
+      recommendedPlacesLabel: 'Recommended places',
     },
     errorBoundary: {
       title: 'Something went wrong',
@@ -1351,10 +1362,9 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       resetWithSpot: (name) => `Neues Gespräch gestartet. Frag mich alles zu „${name}“ oder jedem anderen Ort auf Bali.`,
       responseModeLabel: 'Antwortmodus',
       modes: [
-        { id: 'fast', label: 'Schnell', hint: 'Kurze Direktantwort' },
-        { id: 'balanced', label: 'Ausgewogen', hint: 'Tages-Reiseführer' },
-        { id: 'deep', label: 'Tiefgang', hint: 'Details & Kultur' },
-        { id: 'reasoning', label: 'Analyse', hint: 'Mehrtages-Planung' },
+        { id: 'fast', label: 'Schnell', hint: 'Kurze Live-KI-Antwort' },
+        { id: 'balanced', label: 'Ausgewogen', hint: 'Detaillierter KI-Guide' },
+        { id: 'local', label: 'Lokal-Guide', hint: 'Sofortiger 114-Orte Offline-Guide' },
       ],
       typing: 'Bali-Experte schreibt...',
       quickQuestionsLabel: 'Schnellfragen',
@@ -1376,7 +1386,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       openAria: 'Lokalen Bali-Experten öffnen',
       closeLabel: 'Guide schließen',
       launcherLabel: 'Bali-Guide',
-      unreachableError: 'Der Bali-Experte ist gerade nicht erreichbar.',
+      unreachableError: 'Live-KI ist gerade nicht erreichbar.',
+      sourceAiLabel: 'Live-KI',
+      sourceLocalLabel: '114-Orte Lokal-Guide',
+      aiNoticePrefix: 'Live-KI pausiert – Antwort über den 114-Orte Lokal-Guide.',
+      retryLiveAi: 'Live-KI testen',
+      openSpotHint: 'Ortsdetails öffnen',
+      recommendedPlacesLabel: 'Empfohlene Orte',
     },
     errorBoundary: {
       title: 'Etwas ist schiefgelaufen',
@@ -1822,10 +1838,9 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       resetWithSpot: (name) => `Yeni sohbet başlatıldı. Şu an incelediğiniz "${name}" mekanı veya Bali’nin herhangi bir bölgesi hakkında bana soru sorabilirsiniz.`,
       responseModeLabel: 'Yanıt Modu',
       modes: [
-        { id: 'fast', label: 'Hızlı', hint: 'Anlık kısa yanıt' },
-        { id: 'balanced', label: 'Dengeli', hint: 'Günlük rehberlik' },
-        { id: 'deep', label: 'Derin', hint: 'Detaylı rota ve kültür' },
-        { id: 'reasoning', label: 'Analiz', hint: 'Çok günlük planlama' },
+        { id: 'fast', label: 'Hızlı', hint: 'Anlık Canlı AI yanıtı' },
+        { id: 'balanced', label: 'Dengeli', hint: 'Detaylı Canlı AI rehberi' },
+        { id: 'local', label: 'Yerel Rehber', hint: 'Anında 114 mekanlık çevrimdışı rehber' },
       ],
       typing: 'Bali rehberi yazıyor...',
       quickQuestionsLabel: 'Hızlı Sorular',
@@ -1847,7 +1862,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       openAria: 'Yerel Bali Uzmanı sohbet rehberini aç',
       closeLabel: 'Rehberi Kapat',
       launcherLabel: 'Bali Rehberi',
-      unreachableError: 'Bali rehberine şu an ulaşılamıyor.',
+      unreachableError: 'Canlı AI servisine şu an ulaşılamıyor.',
+      sourceAiLabel: 'Canlı AI',
+      sourceLocalLabel: '114 Mekan Yerel Rehber',
+      aiNoticePrefix: 'Canlı AI şu an beklemede — 114 Mekanlık Yerel Rehber yanıtladı.',
+      retryLiveAi: 'Canlı AI’ı Dene',
+      openSpotHint: 'Mekanı aç',
+      recommendedPlacesLabel: 'Önerilen mekanlar',
     },
     errorBoundary: {
       title: 'Bir sorun oluştu',

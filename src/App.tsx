@@ -759,7 +759,11 @@ export default function App() {
       </main>
 
       {/* Persistent Floating Local Bali Expert AI Chat Drawer */}
-      <BaliAiChatDrawer activeSpot={selectedSpot} />
+      <BaliAiChatDrawer
+        spots={allSpots}
+        activeSpot={selectedSpot}
+        onOpenSpotDetail={handleOpenSpotDetail}
+      />
 
       {/* Quiet Dark Editorial Footer */}
       <footer className="border-t border-[#1A3128] bg-[#091511]">

@@ -153,7 +153,7 @@ export interface EmergencyContact {
   mapsQuery?: string;
 }
 
-export type ChatModelMode = 'fast' | 'balanced' | 'deep' | 'reasoning';
+export type ChatModelMode = 'fast' | 'balanced' | 'local';
 
 export interface ChatMessage {
   id: string;
@@ -161,4 +161,6 @@ export interface ChatMessage {
   text: string;
   createdAt: string;
   modelUsed?: string;
+  source?: 'ai' | 'local';
+  recommendedSpotIds?: string[];
 }
