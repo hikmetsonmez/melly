@@ -24,7 +24,6 @@ const ZONES: Array<{ id: ConditionZoneId; label: string; regionName: BaliRegion 
   { id: 'canggu', label: 'Canggu', regionName: 'Canggu' },
   { id: 'ubud', label: 'Ubud', regionName: 'Ubud' },
   { id: 'nusa-penida', label: 'Penida', regionName: 'Nusa Penida' },
-  { id: 'amed', label: 'Amed', regionName: 'East Bali' },
 ];
 
 interface BaliWeatherSurfWidgetProps {

@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { CURATED_BALI_SPOTS } from './data/baliSpots';
 import { localizeSpot } from './data/localizedData';
 import { BaliAiChatDrawer } from './components/BaliAiChatDrawer';
+import { BrandIcon } from './components/BrandIcon';
 import { EmergencySection } from './components/EmergencySection';
 import { ExploreSection } from './components/ExploreSection';
 import { ItineraryPlanner } from './components/ItineraryPlanner';
@@ -542,13 +543,14 @@ export default function App() {
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 bg-[#07110E]/92 backdrop-blur-md border-b border-[#1A3128]">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-6">
-          {/* Zone 1: Single text element wordmark */}
+          {/* Zone 1: Brand emblem + wordmark */}
           <button
             type="button"
             onClick={() => handleNavigate('explore')}
-            className="font-display text-xl font-bold tracking-tight text-[#F3F5F2] hover:text-[#E5A93B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="group inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-[#F3F5F2] hover:text-[#E5A93B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {t.brand.name}
+            <BrandIcon className="h-8 w-8 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+            <span>{t.brand.name}</span>
           </button>
 
           {/* Zone 2: Clean single-line navigation links + merged My Trip slideable menu */}
@@ -763,7 +765,10 @@ export default function App() {
       <footer className="border-t border-[#1A3128] bg-[#091511]">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#7F968B]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-display font-bold text-[#F3F5F2]">{t.brand.name}</span>
+            <span className="inline-flex items-center gap-1.5 font-display font-bold text-[#F3F5F2]">
+              <BrandIcon className="h-4 w-4 shrink-0" />
+              <span>{t.brand.name}</span>
+            </span>
             <span aria-hidden="true">·</span>
             <span>{t.brand.footerTagline}</span>
             <span aria-hidden="true">·</span>

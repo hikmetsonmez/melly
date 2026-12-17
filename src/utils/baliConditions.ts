@@ -2,7 +2,7 @@ import type { AppLanguage as AppLang } from '../i18n/types';
 import type { BaliRegion } from '../types/bali';
 import { parseJsonResponse } from './safeJson';
 
-export type ConditionZoneId = 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida' | 'amed';
+export type ConditionZoneId = 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida';
 
 export interface BaliConditionsResponse {
   zoneId: ConditionZoneId;
@@ -128,26 +128,6 @@ const BALI_ZONES: Record<ConditionZoneId, BaliConditionZoneMeta> = {
       tr: 'Sanur sabah hızlı tekne geçişlerinden önce dalga yüksekliğini kontrol edin.',
     },
   },
-  amed: {
-    id: 'amed',
-    label: 'Amed',
-    regionName: 'East Bali',
-    spotFocus: {
-      en: 'Jemeluk Bay & East Coral Reefs',
-      de: 'Jemeluk-Bucht & Ost-Korallenriffe',
-      tr: 'Jemeluk Koyu ve Doğu Resifleri',
-    },
-    lat: -8.3347,
-    lng: 115.6546,
-    isCoastal: true,
-    offshoreMinDeg: 180,
-    offshoreMaxDeg: 280,
-    surfNote: {
-      en: 'Sheltered east coastline — ideal for shore snorkeling and reef diving.',
-      de: 'Geschützte Ostküste – ideal zum Schnorcheln und Korallenriff-Tauchen.',
-      tr: 'Korunaklı doğu kıyısı — şnorkel ve mercan resifi dalışı için idealdir.',
-    },
-  },
 };
 
 function degreesToCompass(deg: number | null | undefined, lang: AppLang): string {
@@ -218,37 +198,6 @@ function evaluateSurfCondition(
         lang === 'tr' ? 'Yayla Havası' : lang === 'de' ? 'Hochland-Klima' : 'Highland Air',
       tone: 'inland',
       detail: zone.surfNote[lang],
-    };
-  }
-
-  if (zone.id === 'amed') {
-    if (waveHeightM <= 0.8 && (windSpeedKmh ?? 0) < 20) {
-      return {
-        rating:
-          lang === 'tr'
-            ? 'Sakin Şnorkel Koyu'
-            : lang === 'de'
-              ? 'Ruhige Schnorchelbucht'
-              : 'Calm Snorkel Bay',
-        tone: 'good',
-        detail:
-          lang === 'tr'
-            ? 'Düşük koy dalgası ve hafif rüzgâr — Jemeluk Resifi boyunca su altı görüşü çok net.'
-            : lang === 'de'
-              ? 'Kaum Dünung und leichter Wind – beste Sichtverhältnisse entlang des Jemeluk-Riffs.'
-              : 'Low bay swell and light breeze — crystal-clear visibility along Jemeluk Reef.',
-      };
-    }
-    return {
-      rating:
-        lang === 'tr' ? 'Orta Çırpıntı' : lang === 'de' ? 'Leichter Wellengang' : 'Moderate Chop',
-      tone: 'fair',
-      detail:
-        lang === 'tr'
-          ? 'Doğu kıyısında rüzgâr etkili; korunaklı Jemeluk Koyu içinde yüzmek daha rahattır.'
-          : lang === 'de'
-            ? 'Etwas Wind an der Ostküste; in der geschützten Jemeluk-Bucht bleibt das Wasser ruhiger.'
-            : 'Breezy along the east coast; swimming inside sheltered Jemeluk Bay stays calmer.',
     };
   }
 

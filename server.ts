@@ -70,17 +70,82 @@ function isTrustedGoogleApiUri(rawUri: string): boolean {
   }
 }
 
-const SUPPORTED_LANGUAGES: Record<string, { label: string; bcp47: string }> = {
-  en: { label: 'English', bcp47: 'en-US' },
-  de: { label: 'German', bcp47: 'de-DE' },
-  tr: { label: 'Turkish', bcp47: 'tr-TR' },
-  id: { label: 'Indonesian (Bahasa Indonesia)', bcp47: 'id-ID' },
-  ban: { label: 'Balinese (Basa Bali)', bcp47: 'id-ID' },
-  es: { label: 'Spanish', bcp47: 'es-ES' },
-  fr: { label: 'French', bcp47: 'fr-FR' },
-  ja: { label: 'Japanese', bcp47: 'ja-JP' },
-  ko: { label: 'Korean', bcp47: 'ko-KR' },
-  zh: { label: 'Mandarin Chinese', bcp47: 'zh-CN' },
+interface LanguageSpeechProfile {
+  label: string;
+  bcp47: string;
+  nativePersona: string;
+  phonologyCues: string;
+}
+
+const SUPPORTED_LANGUAGES: Record<string, LanguageSpeechProfile> = {
+  en: {
+    label: 'English',
+    bcp47: 'en-US',
+    nativePersona: 'Warm, articulate native English female speaker',
+    phonologyCues: 'Crisp natural consonants, clear vowel articulation, smooth native stress rhythm.',
+  },
+  de: {
+    label: 'German',
+    bcp47: 'de-DE',
+    nativePersona: 'Warm, articulate native Standard German (Hochdeutsch) female speaker',
+    phonologyCues:
+      'Authentic German ä, ö, ü, ch, and uvular r pronunciation, crisp final consonants, zero English accent.',
+  },
+  tr: {
+    label: 'Turkish',
+    bcp47: 'tr-TR',
+    nativePersona: 'Warm, clear native Istanbul Turkish female speaker',
+    phonologyCues:
+      'Authentic Turkish vowel harmony, exact ı, ö, ü, ç, ş articulation, soft vowel-lengthening ğ, crisp tapped r, zero English accent.',
+  },
+  id: {
+    label: 'Indonesian (Bahasa Indonesia)',
+    bcp47: 'id-ID',
+    nativePersona: 'Warm, welcoming native Indonesian female speaker from Bali and Jakarta',
+    phonologyCues:
+      'Pure five-vowel Indonesian phonology (a, e, i, o, u), lightly rolled alveolar r, c pronounced as ch (/tʃ/), j as /dʒ/, soft velar ng (/ŋ/) and palatal ny (/ɲ/), natural penultimate stress, zero English accent.',
+  },
+  ban: {
+    label: 'Balinese (Basa Bali)',
+    bcp47: 'id-ID',
+    nativePersona: 'Warm, gracious native Balinese female speaker from Ubud, Bali speaking authentic Basa Bali',
+    phonologyCues:
+      'Authentic spoken Basa Bali melody and phonology: crisp alveolar r, soft nasal ng/nggih, natural Balinese final -a schwa timbre where idiomatic, clear c (/tʃ/) and j (/dʒ/), zero English accent.',
+  },
+  es: {
+    label: 'Spanish',
+    bcp47: 'es-ES',
+    nativePersona: 'Warm, clear native Spanish female speaker',
+    phonologyCues: 'Pure five Spanish vowels, authentic tapped/trilled r, crisp ñ and ll, zero English accent.',
+  },
+  fr: {
+    label: 'French',
+    bcp47: 'fr-FR',
+    nativePersona: 'Warm, articulate native Parisian French female speaker',
+    phonologyCues:
+      'Authentic French nasal vowels, uvular r, natural liaison, smooth syllable-timed flow, zero English accent.',
+  },
+  ja: {
+    label: 'Japanese',
+    bcp47: 'ja-JP',
+    nativePersona: 'Warm, polite native Tokyo Japanese female speaker',
+    phonologyCues:
+      'Authentic Tokyo pitch accent, even mora timing, crisp flap r, clean vowel devoicing where natural, zero English accent.',
+  },
+  ko: {
+    label: 'Korean',
+    bcp47: 'ko-KR',
+    nativePersona: 'Warm, clear native Seoul Korean female speaker',
+    phonologyCues:
+      'Authentic Seoul Korean intonation, crisp plain/aspirated/tense consonant contrasts, natural batchim liaison, zero English accent.',
+  },
+  zh: {
+    label: 'Mandarin Chinese',
+    bcp47: 'zh-CN',
+    nativePersona: 'Warm, clear native Standard Mandarin (Putonghua) female speaker',
+    phonologyCues:
+      'Exact four Mandarin tones plus neutral tone, crisp retroflex and palatal initials (zh, ch, sh, q, x), zero English accent.',
+  },
 };
 
 const VALID_TONES: Record<string, string> = {
@@ -88,6 +153,41 @@ const VALID_TONES: Record<string, string> = {
   casual: 'friendly and relaxed casual speech',
   formal: 'formal and refined speech',
 };
+
+interface CachedTtsEntry {
+  audioBase64: string;
+  mimeType: string;
+  expiresAt: number;
+}
+
+const ttsAudioCache = new Map<string, CachedTtsEntry>();
+const TTS_CACHE_MAX_ENTRIES = 160;
+const TTS_CACHE_TTL_MS = 2 * 60 * 60 * 1000;
+
+function getCachedTts(key: string): CachedTtsEntry | null {
+  const entry = ttsAudioCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    ttsAudioCache.delete(key);
+    return null;
+  }
+  // Refresh LRU recency
+  ttsAudioCache.delete(key);
+  ttsAudioCache.set(key, entry);
+  return entry;
+}
+
+function setCachedTts(key: string, audioBase64: string, mimeType: string): void {
+  if (ttsAudioCache.size >= TTS_CACHE_MAX_ENTRIES) {
+    const oldestKey = ttsAudioCache.keys().next().value;
+    if (oldestKey) ttsAudioCache.delete(oldestKey);
+  }
+  ttsAudioCache.set(key, {
+    audioBase64,
+    mimeType,
+    expiresAt: Date.now() + TTS_CACHE_TTL_MS,
+  });
+}
 
 function parseJsonObjectSafely(raw: string): Record<string, string> | null {
   const cleaned = raw
@@ -106,9 +206,9 @@ function parseJsonObjectSafely(raw: string): Record<string, string> | null {
 }
 
 interface BaliConditionZone {
-  id: 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida' | 'amed';
+  id: 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida';
   label: string;
-  regionName: 'Uluwatu' | 'Canggu' | 'Ubud' | 'Nusa Penida' | 'East Bali';
+  regionName: 'Uluwatu' | 'Canggu' | 'Ubud' | 'Nusa Penida';
   spotFocus: Record<AppLang, string>;
   lat: number;
   lng: number;
@@ -197,26 +297,6 @@ const BALI_CONDITION_ZONES: Record<BaliConditionZone['id'], BaliConditionZone> =
       tr: 'Sanur sabah hızlı tekne geçişlerinden önce dalga yüksekliğini kontrol edin.',
     },
   },
-  amed: {
-    id: 'amed',
-    label: 'Amed',
-    regionName: 'East Bali',
-    spotFocus: {
-      en: 'Jemeluk Bay & East Coral Reefs',
-      de: 'Jemeluk-Bucht & Ost-Korallenriffe',
-      tr: 'Jemeluk Koyu ve Doğu Resifleri',
-    },
-    lat: -8.3347,
-    lng: 115.6546,
-    isCoastal: true,
-    offshoreMinDeg: 180,
-    offshoreMaxDeg: 280,
-    surfNote: {
-      en: 'Sheltered east coastline — ideal for shore snorkeling and reef diving.',
-      de: 'Geschützte Ostküste – ideal zum Schnorcheln und Korallenriff-Tauchen.',
-      tr: 'Korunaklı doğu kıyısı — şnorkel ve mercan resifi dalışı için idealdir.',
-    },
-  },
 };
 
 function degreesToCompass(deg: number | null | undefined, lang: AppLang): string {
@@ -287,37 +367,6 @@ function evaluateSurfCondition(
         lang === 'tr' ? 'Yayla Havası' : lang === 'de' ? 'Hochland-Klima' : 'Highland Air',
       tone: 'inland',
       detail: zone.surfNote[lang],
-    };
-  }
-
-  if (zone.id === 'amed') {
-    if (waveHeightM <= 0.8 && (windSpeedKmh ?? 0) < 20) {
-      return {
-        rating:
-          lang === 'tr'
-            ? 'Sakin Şnorkel Koyu'
-            : lang === 'de'
-              ? 'Ruhige Schnorchelbucht'
-              : 'Calm Snorkel Bay',
-        tone: 'good',
-        detail:
-          lang === 'tr'
-            ? 'Düşük koy dalgası ve hafif rüzgâr — Jemeluk Resifi boyunca su altı görüşü çok net.'
-            : lang === 'de'
-              ? 'Kaum Dünung und leichter Wind – beste Sichtverhältnisse entlang des Jemeluk-Riffs.'
-              : 'Low bay swell and light breeze — crystal-clear visibility along Jemeluk Reef.',
-      };
-    }
-    return {
-      rating:
-        lang === 'tr' ? 'Orta Çırpıntı' : lang === 'de' ? 'Leichter Wellengang' : 'Moderate Chop',
-      tone: 'fair',
-      detail:
-        lang === 'tr'
-          ? 'Doğu kıyısında rüzgâr etkili; korunaklı Jemeluk Koyu içinde yüzmek daha rahattır.'
-          : lang === 'de'
-            ? 'Etwas Wind an der Ostküste; in der geschützten Jemeluk-Bucht bleibt das Wasser ruhiger.'
-            : 'Breezy along the east coast; swimming inside sheltered Jemeluk Bay stays calmer.',
     };
   }
 
@@ -675,17 +724,30 @@ async function startServer() {
       const uiLangName =
         uiLang === 'tr' ? 'Turkish' : uiLang === 'de' ? 'German' : 'English';
 
+      const phoneticSpellingRule =
+        uiLang === 'tr'
+          ? 'Format phoneticGuide using Turkish phonetic spelling (e.g., use "ç" for /tʃ/, "ş" for /ʃ/, "c" for /dʒ/, pure Turkish vowels a/e/i/o/u) with hyphens between syllables and CAPITALIZED stressed syllables.'
+          : uiLang === 'de'
+            ? 'Format phoneticGuide using German phonetic spelling (e.g., use "tsch" for /tʃ/, "sch" for /ʃ/, "dsch" for /dʒ/, "j" for /j/) with hyphens between syllables and CAPITALIZED stressed syllables.'
+            : 'Format phoneticGuide using clear English phonetic spelling (e.g., "ch" for /tʃ/, "sh" for /ʃ/, "ee" for /i/, "oo" for /u/) with hyphens between syllables and CAPITALIZED stressed syllables.';
+
       const prompt = [
         `Translate the following travel phrase from ${sourceInfo.label} to ${targetInfo.label}.`,
-        `Requested tone: ${VALID_TONES[toneKey]} (natural for everyday use in Bali, Indonesia).`,
+        `Requested tone: ${VALID_TONES[toneKey]} (natural, authentic everyday speech as actually spoken by locals in Bali, Indonesia — never stiff word-for-word machine translation).`,
+        targetLang === 'ban'
+          ? 'Use genuine spoken Basa Bali (polite Alus Madya register suitable for travelers speaking respectfully to Balinese locals, e.g. tiang, nggih, ampura, suksma, dados).'
+          : targetLang === 'id'
+            ? 'Use warm, idiomatic spoken Bahasa Indonesia as used daily in Bali (e.g., natural softeners like permisi, tolong, boleh, ya).'
+            : `Ensure native-level natural phrasing in ${targetInfo.label}.`,
         `Input text: """${text}"""`,
-        `Provide: a natural translation (translatedText), an easy-to-read syllable pronunciation guide suited to a ${uiLangName}-speaking traveler (phoneticGuide), a brief literal word-by-word explanation in ${uiLangName} (literalMeaning), a politeness level label in ${uiLangName} (politenessLevel), a practical one-sentence cultural tip for using it in Bali written in ${uiLangName} (culturalTip), and the local Balinese (Basa Bali) equivalent if translating to Indonesian (or Indonesian equivalent if translating to Balinese) in localAlternate.`,
+        `${phoneticSpellingRule}`,
+        `Provide: a natural translation (translatedText), the accurate syllable-by-syllable pronunciation guide tailored for a ${uiLangName} speaker (phoneticGuide), a brief literal meaning explanation in ${uiLangName} (literalMeaning), a short politeness register label in ${uiLangName} (politenessLevel), a practical one-sentence Bali usage & pronunciation tip written in ${uiLangName} (culturalTip), and the authentic local Balinese (Basa Bali) equivalent if translating to Indonesian (or Indonesian equivalent if translating to Balinese) in localAlternate.`,
       ].join('\n');
 
       const interaction = await ai.interactions.create({
         model: 'gemini-4-hydrogen',
         input: prompt,
-        system_instruction: `You are an expert Indonesian and Balinese linguist specializing in Bali, Indonesia travel communication. Produce natural, polite, immediately usable translations. Write all explanatory fields (literalMeaning, politenessLevel, culturalTip) in fluent ${uiLangName}, and format phoneticGuide for a ${uiLangName} reader.`,
+        system_instruction: `You are a master bilingual linguist and phonetics coach specializing in Indonesian (Bahasa Indonesia), Balinese (Basa Bali), English, German, and Turkish travel communication. Produce idiomatic, warm, immediately usable translations that sound 100% native when read aloud. Write all explanatory fields (literalMeaning, politenessLevel, culturalTip) in fluent ${uiLangName}, and craft phoneticGuide specifically so a ${uiLangName} reader pronounces every syllable accurately like a native speaker.`,
         generation_config: {
           thinking_level: 'low',
         },
@@ -697,11 +759,11 @@ async function startServer() {
             properties: {
               translatedText: {
                 type: 'string',
-                description: 'Natural translation in the target language.',
+                description: 'Natural, idiomatic translation in the target language.',
               },
               phoneticGuide: {
                 type: 'string',
-                description: `Syllable-by-syllable pronunciation guide tailored for ${uiLangName} readers.`,
+                description: `Accurate syllable-by-syllable pronunciation guide tailored specifically for ${uiLangName} readers with stressed syllables capitalized.`,
               },
               literalMeaning: {
                 type: 'string',
@@ -713,12 +775,12 @@ async function startServer() {
               },
               culturalTip: {
                 type: 'string',
-                description: `One-sentence practical Bali usage tip in ${uiLangName}.`,
+                description: `One-sentence practical Bali usage or pronunciation tip in ${uiLangName}.`,
               },
               localAlternate: {
                 type: 'string',
                 description:
-                  'Local Balinese (Basa Bali) equivalent when translating to Indonesian, or Indonesian equivalent when translating to Balinese; empty string if not applicable.',
+                  'Authentic local Balinese (Basa Bali) equivalent when translating to Indonesian, or Indonesian equivalent when translating to Balinese; empty string if not applicable.',
               },
             },
             required: [
@@ -759,7 +821,14 @@ async function startServer() {
       const body = req.body as Record<string, unknown>;
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       const lang = typeof body.lang === 'string' ? body.lang : 'id';
-      const speed = body.speed === 'slow' ? 'slow' : 'normal';
+      const rawMode =
+        typeof body.mode === 'string'
+          ? body.mode
+          : body.speed === 'slow'
+            ? 'slow'
+            : 'normal';
+      const mode: 'normal' | 'slow' | 'word' =
+        rawMode === 'slow' || rawMode === 'word' ? rawMode : 'normal';
 
       if (!text) {
         res.status(400).json({ error: 'Text is required for pronunciation playback.' });
@@ -776,47 +845,85 @@ async function startServer() {
       }
 
       const langInfo = SUPPORTED_LANGUAGES[lang] ?? SUPPORTED_LANGUAGES.id;
-      const speechStyle =
-        speed === 'slow'
-          ? 'Slow, super-clear, syllable-by-syllable articulated pronunciation for language learners'
-          : 'Clear, warm, natural pronunciation at a steady pace for travelers';
+      const cacheKey = `${lang}:${mode}:${text.toLowerCase()}`;
+      const cachedAudio = getCachedTts(cacheKey);
+      if (cachedAudio) {
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.json({
+          audioBase64: cachedAudio.audioBase64,
+          mimeType: cachedAudio.mimeType,
+          cached: true,
+        });
+        return;
+      }
 
-      const interaction = await audioAi.interactions.create({
-        model: 'gemini-3.8-flash-lite-tts',
-        input: [
-          {
-            type: 'text',
-            text,
-            annotations: [
+      const pacingDirection =
+        mode === 'word'
+          ? 'Pronounce this single word clearly and distinctly on its own with exact native diction, unhurried and crisp so a learner can repeat it accurately.'
+          : mode === 'slow'
+            ? 'Speak slowly, unhurriedly, and with crystal-clear syllable-by-syllable articulation and gentle natural pauses between words so a traveler can hear every vowel and consonant clearly, without sounding robotic.'
+            : 'Speak at a natural, warm, authentic native conversational pace with clear enunciation and inviting tone.';
+
+      const speechStyle = `${langInfo.nativePersona} speaking ${langInfo.label}. ${langInfo.phonologyCues} ${pacingDirection}`;
+
+      const synthesizeWithModel = async (model: 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts') => {
+        const interaction = await audioAi.interactions.create({
+          model,
+          input: [
+            {
+              type: 'text',
+              text,
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style: speechStyle,
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [
               {
-                type: 'speech_metadata',
-                style: speechStyle,
+                language: langInfo.bcp47,
+                voice: 'Kore',
               },
             ],
           },
-        ],
-        response_format: { type: 'audio' },
-        generation_config: {
-          speech_config: [
-            {
-              language: langInfo.bcp47,
-              voice: 'Kore',
-            },
-          ],
-        },
-        store: false,
-      });
+          store: false,
+        });
+        return interaction.output_audio;
+      };
 
-      const audio = interaction.output_audio;
+      let audio = null;
+      let modelUsed = 'gemini-3.8-flash-tts';
+      try {
+        audio = await synthesizeWithModel('gemini-3.8-flash-tts');
+      } catch {
+        modelUsed = 'gemini-3.8-flash-lite-tts';
+        audio = await synthesizeWithModel('gemini-3.8-flash-lite-tts');
+      }
+
+      if (!audio?.data) {
+        if (modelUsed !== 'gemini-3.8-flash-lite-tts') {
+          modelUsed = 'gemini-3.8-flash-lite-tts';
+          audio = await synthesizeWithModel('gemini-3.8-flash-lite-tts');
+        }
+      }
+
       if (!audio?.data) {
         res.status(502).json({ error: 'Audio synthesis returned empty output.' });
         return;
       }
 
-      res.setHeader('Cache-Control', 'no-store');
+      const mimeType = audio.mime_type || 'audio/wav';
+      setCachedTts(cacheKey, audio.data, mimeType);
+
+      res.setHeader('Cache-Control', 'public, max-age=3600');
       res.json({
         audioBase64: audio.data,
-        mimeType: audio.mime_type || 'audio/wav',
+        mimeType,
+        modelUsed,
       });
     } catch (err) {
       const { status, message } = extractApiError(err);
