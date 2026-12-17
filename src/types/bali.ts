@@ -7,13 +7,16 @@ export type BaliRegion =
   | 'Seminyak'
   | 'Nusa Penida'
   | 'East Bali'
-  | 'North & Kintamani';
+  | 'North & Kintamani'
+  | 'Sanur & Nusa Dua'
+  | 'West Bali & Tabanan';
 
 export type SpotCategory =
   | 'Beaches & Surf'
   | 'Beach Clubs'
   | 'Temples'
   | 'Waterfalls & Nature'
+  | 'Fine Dining & Restaurants'
   | 'Warungs & Cafes'
   | 'Markets & Hidden Gems';
 
@@ -29,6 +32,19 @@ export interface RegionChapterMeta {
   bestWindow: string;
   coordinatesLabel: string;
   leadSpotId: string;
+}
+
+export interface SpotArchivalDetails {
+  history: string;
+  eraOrBuilt: string;
+  physicalSummary: string;
+  dimensionsOrScale: string;
+  architectureOrGeology: string;
+  accessDifficulty: 'Kolay' | 'Orta' | 'Zorlu';
+  admissionFee: string;
+  openingHours: string;
+  dressCode: string;
+  highlights: string[];
 }
 
 export interface BaliSpot {
@@ -54,6 +70,17 @@ export interface BaliSpot {
   topographicTone?: 'jade' | 'ocean' | 'volcanic' | 'mist' | 'amber' | 'highland';
   elevationMeters?: number;
   isCustom?: boolean;
+  // Optional embedded encyclopedic details (merged with archival dictionary)
+  history?: string;
+  eraOrBuilt?: string;
+  physicalSummary?: string;
+  dimensionsOrScale?: string;
+  architectureOrGeology?: string;
+  accessDifficulty?: 'Kolay' | 'Orta' | 'Zorlu';
+  admissionFee?: string;
+  openingHours?: string;
+  dressCode?: string;
+  highlights?: string[];
 }
 
 export interface VisitedRecord {
@@ -124,4 +151,14 @@ export interface EmergencyContact {
   hours: string;
   description: string;
   mapsQuery?: string;
+}
+
+export type ChatModelMode = 'fast' | 'balanced' | 'deep' | 'reasoning';
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: string;
+  modelUsed?: string;
 }

@@ -10,6 +10,8 @@ import {
   Waves,
   Wind,
 } from 'lucide-react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getRegionLabel } from '../i18n/translations';
 import type { BaliRegion } from '../types/bali';
 
 type ConditionZoneId = 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida' | 'amed';
@@ -75,53 +77,82 @@ function WeatherGlyph({ icon }: { icon: BaliConditionsResponse['weather']['condi
 }
 
 export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetProps) {
+  const { lang, t } = useLanguage();
   const [zoneId, setZoneId] = useState<ConditionZoneId>('uluwatu');
   const [data, setData] = useState<BaliConditionsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const cacheRef = useRef<Partial<Record<ConditionZoneId, BaliConditionsResponse>>>({});
+  const cacheRef = useRef<Record<string, BaliConditionsResponse>>({});
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchConditions = useCallback(async (targetZone: ConditionZoneId, forceRefresh = false) => {
-    const cached = cacheRef.current[targetZone];
-    if (!forceRefresh && cached) {
-      setData(cached);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    if (forceRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setError(null);
-
-    try {
-      const url = `/api/bali-conditions?zone=${encodeURIComponent(targetZone)}${
-        forceRefresh ? '&refresh=1' : ''
-      }`;
-      const res = await fetch(url);
-      const json = (await res.json()) as BaliConditionsResponse & { error?: string };
-      if (!res.ok) {
-        throw new Error(json.error || 'Could not load Bali weather and surf conditions.');
+  const fetchConditions = useCallback(
+    async (targetZone: ConditionZoneId, forceRefresh = false) => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
-      cacheRef.current[targetZone] = json;
-      setData(json);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to reach live Bali conditions right now.',
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+
+      const cacheKey = `${targetZone}:${lang}`;
+      const cached = cacheRef.current[cacheKey];
+      if (!forceRefresh && cached) {
+        setData(cached);
+        setError(null);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      if (forceRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+
+      try {
+        const url = `/api/bali-conditions?zone=${encodeURIComponent(targetZone)}&lang=${encodeURIComponent(lang)}${
+          forceRefresh ? '&refresh=1' : ''
+        }`;
+        const res = await fetch(url, { signal: controller.signal });
+        const json = (await res.json()) as BaliConditionsResponse & { error?: string };
+        if (!res.ok) {
+          throw new Error(json.error || t.weather.fetchError);
+        }
+        cacheRef.current[cacheKey] = json;
+        if (abortControllerRef.current === controller) {
+          setData(json);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        if (abortControllerRef.current === controller) {
+          setError(err instanceof Error ? err.message : t.weather.fetchError);
+        }
+      } finally {
+        if (abortControllerRef.current === controller) {
+          setLoading(false);
+          setRefreshing(false);
+          abortControllerRef.current = null;
+        }
+      }
+    },
+    [lang, t.weather.fetchError],
+  );
 
   useEffect(() => {
     void fetchConditions(zoneId, false);
   }, [zoneId, fetchConditions]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const activeZoneMeta = ZONES.find((z) => z.id === zoneId) ?? ZONES[0];
 
@@ -132,21 +163,22 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
         ? 'text-[#FCA5A5]'
         : 'text-[#E5A93B]';
 
+  const formatHumidity = (pct: number) => (lang === 'tr' ? `%${pct}` : `${pct}%`);
+
   return (
     <div className="lg:col-span-7 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between">
       <div>
-        {/* Top bar: Title + Zone Tabs + Refresh */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#E5A93B] whitespace-nowrap">
             <Waves className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Bali Weather &amp; Surf</span>
+            <span>{t.weather.title}</span>
           </div>
 
           <div className="flex items-center gap-1.5 max-w-full overflow-x-auto">
             <div
               className="inline-flex p-0.5 bg-[#07110E] border border-[#1E372D] rounded-md"
               role="tablist"
-              aria-label="Bali weather and surf regions"
+              aria-label={t.weather.zonesAria}
             >
               {ZONES.map((z) => {
                 const active = zoneId === z.id;
@@ -173,7 +205,7 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
               type="button"
               onClick={() => void fetchConditions(zoneId, true)}
               disabled={loading || refreshing}
-              aria-label="Refresh weather and surf conditions"
+              aria-label={t.weather.refreshAria}
               className="h-7 w-7 rounded-md bg-[#07110E] border border-[#1E372D] hover:border-[#2E5445] text-[#8BA398] hover:text-[#F3F5F2] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-45"
             >
               <RefreshCw
@@ -184,7 +216,6 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
           </div>
         </div>
 
-        {/* Body States: Loading / Error / Data */}
         {loading && !data ? (
           <div className="mt-4 space-y-4 animate-pulse" aria-busy="true">
             <div className="flex items-center justify-between gap-4">
@@ -202,7 +233,7 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
           <div className="mt-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#1A3128]">
             <div>
               <p className="text-sm font-semibold text-[#FCA5A5]">
-                Conditions temporarily unavailable
+                {t.weather.unavailableTitle}
               </p>
               <p className="mt-0.5 text-xs text-[#8BA398]">{error}</p>
             </div>
@@ -211,12 +242,11 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
               onClick={() => void fetchConditions(zoneId, true)}
               className="px-3.5 py-2 text-xs font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
             >
-              Retry Forecast
+              {t.common.retry}
             </button>
           </div>
         ) : data ? (
           <div className="mt-4 space-y-4">
-            {/* Primary Weather & Surf Rating Row */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div className="flex items-center gap-3.5 min-w-0">
                 <WeatherGlyph icon={data.weather.conditionIcon} />
@@ -230,7 +260,7 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                     </span>
                     {data.weather.feelsLikeC !== null && (
                       <span className="text-xs text-[#7F968B] tabular-nums">
-                        · Feels {data.weather.feelsLikeC}°
+                        · {t.weather.feelsLike} {data.weather.feelsLikeC}°
                       </span>
                     )}
                   </div>
@@ -243,17 +273,16 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                   {data.surf.rating}
                 </p>
                 <p className="mt-0.5 text-[11px] font-mono text-[#7F968B] tabular-nums">
-                  Sunset {data.weather.sunset} WITA
+                  {t.weather.sunset} {data.weather.sunset} WITA
                   {data.weather.uvIndexMax !== null ? ` · UV ${data.weather.uvIndexMax}` : ''}
                 </p>
               </div>
             </div>
 
-            {/* Clean Hairline Metrics Strip (No Nested Card Boxes) */}
             {data.isCoastal ? (
               <div className="pt-3.5 border-t border-[#1A3128] grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Wave Height</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.waveHeight}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
                     {data.surf.waveHeightM !== null ? `${data.surf.waveHeightM}m` : '--'}
                     {data.surf.waveHeightFt !== null && (
@@ -266,9 +295,11 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                 </div>
 
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Swell Period</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.swellPeriod}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
-                    {data.surf.swellPeriodS !== null ? `${data.surf.swellPeriodS}s` : '--'}
+                    {data.surf.swellPeriodS !== null
+                      ? `${data.surf.swellPeriodS}${t.weather.secShort}`
+                      : '--'}
                     <span className="text-xs font-normal text-[#6EE7B7]">
                       {' '}
                       {data.surf.swellCompass}
@@ -277,11 +308,13 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                 </div>
 
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Wind</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.wind}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums inline-flex items-center gap-1">
                     <Wind className="h-3.5 w-3.5 text-[#E5A93B] shrink-0" aria-hidden="true" />
                     <span>
-                      {data.weather.windSpeedKmh !== null ? `${data.weather.windSpeedKmh} km/h` : '--'}{' '}
+                      {data.weather.windSpeedKmh !== null
+                        ? `${data.weather.windSpeedKmh} ${t.weather.kmhShort}`
+                        : '--'}{' '}
                       <span className="text-xs font-normal text-[#8BA398]">
                         {data.weather.windCompass}
                       </span>
@@ -290,13 +323,13 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                 </div>
 
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Water / Humidity</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.seaTempHumidity}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
                     {data.surf.seaTempC !== null ? `${data.surf.seaTempC}°C` : '--'}
                     {data.weather.humidityPct !== null && (
                       <span className="text-xs font-normal text-[#8BA398]">
                         {' '}
-                        · {data.weather.humidityPct}%
+                        · {formatHumidity(data.weather.humidityPct)}
                       </span>
                     )}
                   </p>
@@ -305,28 +338,32 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
             ) : (
               <div className="pt-3.5 border-t border-[#1A3128] grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Humidity</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.humidity}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
-                    {data.weather.humidityPct !== null ? `${data.weather.humidityPct}%` : '--'}
+                    {data.weather.humidityPct !== null
+                      ? formatHumidity(data.weather.humidityPct)
+                      : '--'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Wind</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.wind}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
-                    {data.weather.windSpeedKmh !== null ? `${data.weather.windSpeedKmh} km/h` : '--'}{' '}
+                    {data.weather.windSpeedKmh !== null
+                      ? `${data.weather.windSpeedKmh} ${t.weather.kmhShort}`
+                      : '--'}{' '}
                     <span className="text-xs font-normal text-[#8BA398]">
                       {data.weather.windCompass}
                     </span>
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Rain (Now)</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.rainNow}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
                     {data.weather.precipitationMm} mm
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] text-[#7F968B]">Sunrise</p>
+                  <p className="text-[11px] text-[#7F968B]">{t.weather.sunrise}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
                     {data.weather.sunrise} WITA
                   </p>
@@ -336,17 +373,16 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
 
             {error && (
               <p className="text-[11px] text-[#FCA5A5]">
-                Showing last loaded reading · {error}
+                {t.weather.cachedNoticePrefix} · {error}
               </p>
             )}
           </div>
         ) : null}
       </div>
 
-      {/* Footer Advisory + Region Jump */}
       <div className="mt-4 pt-3 border-t border-[#182E25] flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="text-[#9BB2A7] leading-snug">
-          {data?.surf.advisory || 'Live weather & Indian Ocean swell model via Open-Meteo.'}
+          {data?.surf.advisory || t.weather.defaultAdvisory}
         </span>
 
         {onJumpToRegion && (
@@ -355,7 +391,11 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
             onClick={() => onJumpToRegion(activeZoneMeta.regionName)}
             className="inline-flex items-center gap-1 font-semibold text-[#E5A93B] hover:text-[#F5C45E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>Explore {activeZoneMeta.regionName}</span>
+            <span>
+              {lang === 'en'
+                ? `${t.weather.exploreRegionSuffix} ${getRegionLabel(activeZoneMeta.regionName, lang)}`
+                : `${getRegionLabel(activeZoneMeta.regionName, lang)} ${t.weather.exploreRegionSuffix}`}
+            </span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}

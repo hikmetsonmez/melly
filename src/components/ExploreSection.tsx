@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpRight,
   Bookmark,
-  CalendarPlus,
   Check,
   Clock,
   Compass,
-  ExternalLink,
-  MapPin,
   Plus,
   Search,
-  Volume2,
   X,
 } from 'lucide-react';
+import { HERO_IMAGE_URL } from '../data/baliSpots';
+import { getLocalizedRegionChapters } from '../data/localizedData';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
-  getGoogleMapsSpotUrl,
-  HERO_IMAGE_URL,
-  REGION_CHAPTERS,
-} from '../data/baliSpots';
+  formatCoords,
+  getCategoryLabel,
+  getPriceTierLabel,
+  getRegionLabel,
+} from '../i18n/translations';
 import type {
   BaliRegion,
   BaliSpot,
@@ -25,9 +26,9 @@ import type {
   SpotCategory,
   VisitedRecord,
 } from '../types/bali';
-import { speakWithGeminiOrFallback } from '../utils/speech';
 import { HomepageCommandDeck } from './HomepageCommandDeck';
 import { SpotMedia } from './SpotMedia';
+import { SurpriseMeExplorer } from './SurpriseMeExplorer';
 
 interface ExploreSectionProps {
   spots: BaliSpot[];
@@ -39,13 +40,15 @@ interface ExploreSectionProps {
   onAddSpotToDay: (dayId: string, spotId: string) => void;
   onAddCustomSpot: (spot: BaliSpot) => void;
   onNavigate: (section: NavSection) => void;
+  onOpenSpotDetail: (spotId: string) => void;
 }
 
 const CATEGORIES: Array<'All' | SpotCategory> = [
   'All',
+  'Temples',
+  'Fine Dining & Restaurants',
   'Beaches & Surf',
   'Beach Clubs',
-  'Temples',
   'Waterfalls & Nature',
   'Warungs & Cafes',
   'Markets & Hidden Gems',
@@ -61,15 +64,14 @@ export function ExploreSection({
   onAddSpotToDay,
   onAddCustomSpot,
   onNavigate,
+  onOpenSpotDetail,
 }: ExploreSectionProps) {
+  const { lang, t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | SpotCategory>('All');
   const [showUnvisitedOnly, setShowUnvisitedOnly] = useState(false);
   const [activeRegionId, setActiveRegionId] = useState<BaliRegion>('Uluwatu');
-  const [activeSpot, setActiveSpot] = useState<BaliSpot | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [speakingSpotId, setSpeakingSpotId] = useState<string | null>(null);
-  const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
 
   // Add custom spot form state
   const [customName, setCustomName] = useState('');
@@ -79,25 +81,30 @@ export function ExploreSection({
   const [customAddress, setCustomAddress] = useState('');
   const [customHours, setCustomHours] = useState('2');
 
+  const regionChapters = useMemo(() => getLocalizedRegionChapters(lang), [lang]);
+  const localeCode = lang === 'tr' ? 'tr' : lang === 'de' ? 'de' : 'en';
+
   const filteredSpots = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLocaleLowerCase(localeCode);
     return spots.filter((spot) => {
       if (selectedCategory !== 'All' && spot.category !== selectedCategory) return false;
       if (showUnvisitedOnly && visited[spot.id]) return false;
       if (!q) return true;
       return (
-        spot.name.toLowerCase().includes(q) ||
-        spot.indonesianName.toLowerCase().includes(q) ||
-        spot.region.toLowerCase().includes(q) ||
-        spot.category.toLowerCase().includes(q) ||
-        spot.shortDescription.toLowerCase().includes(q)
+        spot.name.toLocaleLowerCase(localeCode).includes(q) ||
+        spot.indonesianName.toLocaleLowerCase(localeCode).includes(q) ||
+        spot.region.toLocaleLowerCase(localeCode).includes(q) ||
+        getRegionLabel(spot.region, lang).toLocaleLowerCase(localeCode).includes(q) ||
+        spot.category.toLocaleLowerCase(localeCode).includes(q) ||
+        getCategoryLabel(spot.category, lang).toLocaleLowerCase(localeCode).includes(q) ||
+        spot.shortDescription.toLocaleLowerCase(localeCode).includes(q)
       );
     });
-  }, [spots, searchQuery, selectedCategory, showUnvisitedOnly, visited]);
+  }, [spots, searchQuery, selectedCategory, showUnvisitedOnly, visited, lang, localeCode]);
 
   const spotsByRegion = useMemo(() => {
     const map = new Map<BaliRegion, BaliSpot[]>();
-    for (const ch of REGION_CHAPTERS) {
+    for (const ch of regionChapters) {
       map.set(ch.id, []);
     }
     for (const spot of filteredSpots) {
@@ -109,7 +116,7 @@ export function ExploreSection({
       }
     }
     return map;
-  }, [filteredSpots]);
+  }, [filteredSpots, regionChapters]);
 
   const totalByRegion = useMemo(() => {
     const counts: Record<BaliRegion, { total: number; visitedCount: number }> = {
@@ -120,6 +127,8 @@ export function ExploreSection({
       'Nusa Penida': { total: 0, visitedCount: 0 },
       'East Bali': { total: 0, visitedCount: 0 },
       'North & Kintamani': { total: 0, visitedCount: 0 },
+      'Sanur & Nusa Dua': { total: 0, visitedCount: 0 },
+      'West Bali & Tabanan': { total: 0, visitedCount: 0 },
     };
     for (const spot of spots) {
       const entry = counts[spot.region] ?? counts.Uluwatu;
@@ -145,13 +154,25 @@ export function ExploreSection({
       { rootMargin: '-25% 0px -60% 0px', threshold: [0.1, 0.35] },
     );
 
-    REGION_CHAPTERS.forEach((chapter) => {
+    regionChapters.forEach((chapter) => {
       const el = document.getElementById(chapter.slug);
       if (el) observer.observe(el);
     });
 
     return () => observer.disconnect();
-  }, [filteredSpots.length]);
+  }, [filteredSpots.length, regionChapters]);
+
+  // Close open add modal on Escape key
+  useEffect(() => {
+    if (!isAddModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAddModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isAddModalOpen]);
 
   const scrollToRegion = (slug: string, regionId: BaliRegion) => {
     setActiveRegionId(regionId);
@@ -162,27 +183,12 @@ export function ExploreSection({
     }
   };
 
-  const handlePlayPhrase = async (spot: BaliSpot) => {
-    setSpeakingSpotId(spot.id);
-    try {
-      await speakWithGeminiOrFallback(spot.localPhrase.indonesian, 'id');
-    } finally {
-      setSpeakingSpotId(null);
-    }
-  };
-
-  const handleQuickAddToDay = (dayId: string, spotId: string) => {
-    onAddSpotToDay(dayId, spotId);
-    const day = itineraryDays.find((d) => d.id === dayId);
-    setAddedFeedback(`Added to ${day ? day.title : 'itinerary'}`);
-    window.setTimeout(() => setAddedFeedback(null), 2200);
-  };
-
   const handleCreateCustomSpot = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = customName.trim();
     if (!trimmedName) return;
 
+    const regionLabel = getRegionLabel(customRegion, lang);
     const id = `custom-${Date.now()}`;
     const newSpot: BaliSpot = {
       id,
@@ -191,23 +197,21 @@ export function ExploreSection({
       region: customRegion,
       category: customCategory,
       shortDescription:
-        customDescription.trim() ||
-        `Personal saved destination in ${customRegion}, Bali.`,
+        customDescription.trim() || t.explore.customShortFallback(regionLabel),
       description:
-        customDescription.trim() ||
-        `Added to your ${customRegion} collection. Click Open in Google Maps for live turn-by-turn directions.`,
+        customDescription.trim() || t.explore.customDescFallback(regionLabel),
       lat: -8.65,
       lng: 115.22,
       mapsQuery: customAddress.trim()
         ? `${trimmedName}, ${customAddress.trim()}, Bali, Indonesia`
         : `${trimmedName}, ${customRegion}, Bali, Indonesia`,
-      bestTime: 'Flexible',
+      bestTime: t.explore.customBestTime,
       durationHours: Math.max(0.5, Number(customHours) || 2),
       priceTier: 'Mid-Range',
-      etiquetteTip: 'Check local opening hours and dress respectfully near temple entrances.',
+      etiquetteTip: t.explore.customEtiquette,
       localPhrase: {
         indonesian: `Tolong antar saya ke ${trimmedName}.`,
-        meaning: `Please take me to ${trimmedName}.`,
+        meaning: t.explore.customPhraseMeaning(trimmedName),
       },
       topographicTone: 'amber',
       isCustom: true,
@@ -221,7 +225,7 @@ export function ExploreSection({
     setIsAddModalOpen(false);
   };
 
-  const visibleChapters = REGION_CHAPTERS.filter(
+  const visibleChapters = regionChapters.filter(
     (ch) => (spotsByRegion.get(ch.id)?.length ?? 0) > 0,
   );
 
@@ -233,13 +237,13 @@ export function ExploreSection({
           <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-between relative z-10">
             <div>
               <p className="text-xs font-semibold tracking-wide text-[#E5A93B]">
-                Pulau Dewata · Bali Field Guide &amp; Companion
+                {t.hero.kicker}
               </p>
               <h1 className="mt-3 font-display text-4xl sm:text-5xl font-bold tracking-tight text-[#F3F5F2] leading-[1.06] text-balance">
-                Explore Bali region by region, from Uluwatu cliffs to Sidemen valleys
+                {t.hero.headline}
               </h1>
               <p className="mt-4 text-sm sm:text-base leading-relaxed text-[#A8BEB4] max-w-xl">
-                Curated beaches, reef breaks, hidden waterfalls, sacred springs, and family warungs across 7 distinct Bali regions—paired with live Indonesian translation, Rupiah conversion, Google Maps pins, and your daily itinerary.
+                {t.hero.subtitle}
               </p>
             </div>
 
@@ -249,33 +253,35 @@ export function ExploreSection({
                 onClick={() => scrollToRegion('region-uluwatu', 'Uluwatu')}
                 className="px-5 py-3 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors ease-settle whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Explore Uluwatu First
+                {t.hero.ctaExplore}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('itinerary')}
                 className="px-5 py-3 text-sm font-semibold text-[#F3F5F2] bg-[#132820] border border-[#254438] hover:bg-[#1A352B] rounded-lg transition-colors ease-settle whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Build Daily Schedule
+                {t.hero.ctaItinerary}
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('emergency')}
                 className="px-3 py-3 text-sm font-medium text-[#A8BEB4] hover:text-[#F3F5F2] underline underline-offset-4 decoration-[#2D4D40] hover:decoration-[#E5A93B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Offline Emergency Guide
+                {t.hero.ctaEmergency}
               </button>
             </div>
 
             <div className="mt-8 pt-5 border-t border-[#1A3128] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#8BA398] tabular-nums">
               <span>
-                <strong className="text-[#F3F5F2] font-semibold">{spots.length}</strong> Bali Destinations
+                <strong className="text-[#F3F5F2] font-semibold">{spots.length}</strong>{' '}
+                {t.hero.statSpots}
               </span>
               <span>
-                <strong className="text-[#F3F5F2] font-semibold">7</strong> Regional Chapters
+                <strong className="text-[#F3F5F2] font-semibold">9</strong> {t.hero.statRegions}
               </span>
               <span>
-                <strong className="text-[#6EE7B7] font-semibold">100%</strong> Direct Google Maps Links
+                <strong className="text-[#6EE7B7] font-semibold">7</strong>{' '}
+                {t.hero.statCategories}
               </span>
             </div>
           </div>
@@ -283,7 +289,7 @@ export function ExploreSection({
           <div className="lg:col-span-6 relative min-h-[300px] lg:min-h-[440px]">
             <img
               src={HERO_IMAGE_URL}
-              alt="Balinese carved stone temple pavilion glowing with warm amber oil lanterns in misty midnight jungle"
+              alt={t.hero.imageAlt}
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
             />
@@ -293,9 +299,11 @@ export function ExploreSection({
             />
             <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4">
               <div>
-                <p className="text-[11px] font-mono text-[#E5A93B]">8.4095°S, 115.1889°E</p>
+                <p className="text-[11px] font-mono text-[#E5A93B]">
+                  {formatCoords(-8.4095, 115.1889, lang)}
+                </p>
                 <p className="font-display text-base font-semibold text-[#F3F5F2]">
-                  Twilight across the Island of the Gods
+                  {t.hero.imageCaption}
                 </p>
               </div>
               <button
@@ -304,7 +312,7 @@ export function ExploreSection({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#F3F5F2] bg-[#07110E]/75 hover:bg-[#07110E] border border-[#2B4B3E] backdrop-blur-sm rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5 text-[#E5A93B]" aria-hidden="true" />
-                <span>Add Custom Spot</span>
+                <span>{t.hero.addCustomSpot}</span>
               </button>
             </div>
           </div>
@@ -317,22 +325,32 @@ export function ExploreSection({
         visited={visited}
         itineraryDays={itineraryDays}
         onNavigate={onNavigate}
+        onOpenSpotDetail={onOpenSpotDetail}
         onJumpToRegion={(regionId) => {
-          const target = REGION_CHAPTERS.find((ch) => ch.id === regionId);
+          const target = regionChapters.find((ch) => ch.id === regionId);
           if (target) {
             scrollToRegion(target.slug, target.id);
           }
         }}
       />
 
+      {/* Surprise Me Manual Horizontal Swipeable Carousel */}
+      <SurpriseMeExplorer
+        spots={spots}
+        visited={visited}
+        itineraryDays={itineraryDays}
+        onOpenSpotDetail={onOpenSpotDetail}
+        onAddSpotToDay={onAddSpotToDay}
+      />
+
       {/* Sticky Regional Jump Bar & Global Filters */}
       <section
-        aria-label="Region navigation and spot filters"
+        aria-label={t.explore.filtersAria}
         className="sticky top-[64px] md:top-16 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3.5 bg-[#07110E]/92 backdrop-blur-md border-y border-[#1A3128] space-y-3"
       >
         {/* Regional Chapter Jump Bar */}
         <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-          {REGION_CHAPTERS.map((chapter) => {
+          {regionChapters.map((chapter) => {
             const counts = totalByRegion[chapter.id];
             const filteredCount = spotsByRegion.get(chapter.id)?.length ?? 0;
             const isActive = activeRegionId === chapter.id;
@@ -349,7 +367,7 @@ export function ExploreSection({
                 }`}
               >
                 <span className="font-mono text-[10px] opacity-75">{chapter.chapterNumber}</span>
-                <span>{chapter.id}</span>
+                <span>{getRegionLabel(chapter.id, lang)}</span>
                 <span
                   className={`font-mono text-[11px] tabular-nums ${
                     isActive ? 'text-[#07110E]/80' : 'text-[#7F968B]'
@@ -375,8 +393,8 @@ export function ExploreSection({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search beaches, temples, warungs..."
-              aria-label="Search Bali destinations"
+              placeholder={t.explore.searchPlaceholder}
+              aria-label={t.explore.searchAria}
               className="w-full pl-9 pr-3 py-2 text-xs bg-[#0D1C17] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#668075] focus:border-[#E5A93B] focus:outline-none"
             />
           </div>
@@ -395,7 +413,7 @@ export function ExploreSection({
                       : 'bg-[#0B1713] text-[#9BB2A7] border border-transparent hover:text-[#F3F5F2] hover:bg-[#12241D]'
                   }`}
                 >
-                  {cat}
+                  {cat === 'All' ? t.common.all : getCategoryLabel(cat, lang)}
                 </button>
               );
             })}
@@ -411,7 +429,7 @@ export function ExploreSection({
                 : 'bg-[#0D1C17] text-[#9BB2A7] border-[#1E372D] hover:text-[#F3F5F2]'
             }`}
           >
-            Unvisited Only
+            {t.explore.unvisitedOnly}
           </button>
         </div>
       </section>
@@ -420,11 +438,9 @@ export function ExploreSection({
       {visibleChapters.length === 0 ? (
         <div className="rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-12 text-center">
           <p className="font-display text-xl font-bold text-[#F3F5F2]">
-            No Bali destinations match those filters
+            {t.explore.emptyTitle}
           </p>
-          <p className="mt-1.5 text-sm text-[#9BB2A7]">
-            Clear your search or category filter to view all 7 regional chapters.
-          </p>
+          <p className="mt-1.5 text-sm text-[#9BB2A7]">{t.explore.emptySubtitle}</p>
           <button
             type="button"
             onClick={() => {
@@ -434,7 +450,7 @@ export function ExploreSection({
             }}
             className="mt-5 px-5 py-2.5 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors cursor-pointer"
           >
-            Reset Filters
+            {t.explore.resetFilters}
           </button>
         </div>
       ) : (
@@ -460,7 +476,7 @@ export function ExploreSection({
                     <div className="max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
                         <span className="font-mono font-semibold text-[#E5A93B]">
-                          {chapter.chapterNumber}. {chapter.id}
+                          {chapter.chapterNumber}. {getRegionLabel(chapter.id, lang)}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{chapter.subtitle}</span>
@@ -481,7 +497,8 @@ export function ExploreSection({
 
                     <div className="lg:text-right shrink-0 space-y-1">
                       <p className="font-mono text-sm font-semibold text-[#6EE7B7] tabular-nums">
-                        {regionCounts.visitedCount} / {regionCounts.total} visited
+                        {regionCounts.visitedCount} / {regionCounts.total}{' '}
+                        {t.explore.visitedCountSuffix}
                       </p>
                       <p className="text-xs text-[#8BA398]">{chapter.bestWindow}</p>
                     </div>
@@ -489,58 +506,70 @@ export function ExploreSection({
 
                   <div className="mt-5 pt-4 border-t border-[#1A3128] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#9BB2A7]">
                     <p className="flex items-start sm:items-center gap-2">
-                      <Compass className="h-3.5 w-3.5 text-[#E5A93B] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+                      <Compass
+                        className="h-3.5 w-3.5 text-[#E5A93B] shrink-0 mt-0.5 sm:mt-0"
+                        aria-hidden="true"
+                      />
                       <span>
-                        <strong className="text-[#F3F5F2] font-medium">Getting around:</strong>{' '}
+                        <strong className="text-[#F3F5F2] font-medium">
+                          {t.explore.transportLabel}
+                        </strong>{' '}
                         {chapter.transportTip}
                       </span>
                     </p>
                   </div>
                 </div>
 
-                {/* Asymmetric Regional Spots Grid (Lead Spotlight + Standard Cards) */}
+                {/* Asymmetric Regional Spots Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                   {leadSpot && (
                     <article className="group md:col-span-2 overflow-hidden rounded-2xl border border-[#244236] bg-[#0D1C17] hover:border-[#E5A93B]/60 transition-colors grid grid-cols-1 sm:grid-cols-12">
-                      <a
-                        href={getGoogleMapsSpotUrl(leadSpot)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${leadSpot.name} on Google Maps`}
-                        className="sm:col-span-6 block h-full"
+                      <button
+                        type="button"
+                        onClick={() => onOpenSpotDetail(leadSpot.id)}
+                        aria-label={`${leadSpot.name} — ${t.explore.inspectSpot}`}
+                        className="sm:col-span-6 block h-full text-left cursor-pointer"
                       >
-                        <SpotMedia spot={leadSpot} aspectClass="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[280px]" />
-                      </a>
+                        <SpotMedia
+                          spot={leadSpot}
+                          aspectClass="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[280px]"
+                        />
+                      </button>
 
                       <div className="sm:col-span-6 p-5 sm:p-6 flex flex-col justify-between">
                         <div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
-                            <span className="font-semibold text-[#E5A93B]">Regional Highlight</span>
+                            <span className="font-semibold text-[#E5A93B]">
+                              {t.explore.regionSpotlight}
+                            </span>
                             <span aria-hidden="true">·</span>
-                            <span>{leadSpot.category}</span>
+                            <span>{getCategoryLabel(leadSpot.category, lang)}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{leadSpot.durationHours}h</span>
+                            <span className="tabular-nums">
+                              {leadSpot.durationHours} {t.common.hoursShort}
+                            </span>
                             {visited[leadSpot.id] && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-semibold text-[#6EE7B7]">Visited</span>
+                                <span className="font-semibold text-[#6EE7B7]">
+                                  {t.explore.visitedBadge}
+                                </span>
                               </>
                             )}
                           </div>
 
                           <h3 className="mt-2 font-display text-xl font-bold tracking-tight text-[#F3F5F2] leading-snug">
-                            <a
-                              href={getGoogleMapsSpotUrl(leadSpot)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-baseline gap-1.5 hover:text-[#E5A93B] transition-colors"
+                            <button
+                              type="button"
+                              onClick={() => onOpenSpotDetail(leadSpot.id)}
+                              className="text-left inline-flex items-baseline gap-1.5 hover:text-[#E5A93B] transition-colors cursor-pointer"
                             >
                               <span>{leadSpot.name}</span>
-                              <ExternalLink
-                                className="h-3.5 w-3.5 shrink-0 text-[#7F968B] group-hover:text-[#E5A93B]"
+                              <ArrowUpRight
+                                className="h-4 w-4 shrink-0 text-[#7F968B] group-hover:text-[#E5A93B]"
                                 aria-hidden="true"
                               />
-                            </a>
+                            </button>
                           </h3>
 
                           <p className="mt-1 text-xs text-[#7F968B]">{leadSpot.indonesianName}</p>
@@ -553,7 +582,9 @@ export function ExploreSection({
                               <Clock className="h-3.5 w-3.5 text-[#E5A93B]" aria-hidden="true" />
                               {leadSpot.bestTime}
                             </span>
-                            {leadSpot.priceTier && <span>· {leadSpot.priceTier}</span>}
+                            {leadSpot.priceTier && (
+                              <span>· {getPriceTierLabel(leadSpot.priceTier, lang)}</span>
+                            )}
                           </div>
                         </div>
 
@@ -570,7 +601,11 @@ export function ExploreSection({
                               }`}
                             >
                               <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{visited[leadSpot.id] ? 'Visited' : 'Mark Visited'}</span>
+                              <span>
+                                {visited[leadSpot.id]
+                                  ? t.explore.visitedBadge
+                                  : t.explore.markVisited}
+                              </span>
                             </button>
 
                             <button
@@ -589,16 +624,21 @@ export function ExploreSection({
                                 }`}
                                 aria-hidden="true"
                               />
-                              <span>{savedSpotIds.includes(leadSpot.id) ? 'Saved' : 'Save'}</span>
+                              <span>
+                                {savedSpotIds.includes(leadSpot.id)
+                                  ? t.common.saved
+                                  : t.common.save}
+                              </span>
                             </button>
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => setActiveSpot(leadSpot)}
-                            className="px-2.5 py-2 text-xs font-semibold text-[#E5A93B] hover:text-[#F5C45E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            onClick={() => onOpenSpotDetail(leadSpot.id)}
+                            className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            Field Guide
+                            <span>{t.explore.inspectSpot}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -608,67 +648,71 @@ export function ExploreSection({
                   {restSpots.map((spot) => {
                     const isVisited = Boolean(visited[spot.id]);
                     const isSaved = savedSpotIds.includes(spot.id);
-                    const mapsUrl = getGoogleMapsSpotUrl(spot);
 
                     return (
                       <article
                         key={spot.id}
                         className="group flex flex-col overflow-hidden rounded-2xl border border-[#1E372D] bg-[#0D1C17] hover:border-[#325949] transition-colors"
                       >
-                        <a
-                          href={mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open ${spot.name} on Google Maps`}
-                          className="block focus-visible:outline-2 focus-visible:outline-offset-2"
+                        <button
+                          type="button"
+                          onClick={() => onOpenSpotDetail(spot.id)}
+                          aria-label={`${spot.name} — ${t.explore.inspectSpot}`}
+                          className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                           <SpotMedia spot={spot} aspectClass="aspect-[16/10]" />
-                        </a>
+                        </button>
 
                         <div className="flex flex-1 flex-col p-5">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
-                            <span>{spot.category}</span>
+                            <span>{getCategoryLabel(spot.category, lang)}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{spot.durationHours}h</span>
+                            <span className="tabular-nums">
+                              {spot.durationHours} {t.common.hoursShort}
+                            </span>
                             {spot.priceTier && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span>{spot.priceTier}</span>
+                                <span>{getPriceTierLabel(spot.priceTier, lang)}</span>
                               </>
                             )}
                             {isVisited && (
                               <>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-semibold text-[#6EE7B7]">Visited</span>
+                                <span className="font-semibold text-[#6EE7B7]">
+                                  {t.explore.visitedBadge}
+                                </span>
                               </>
                             )}
                           </div>
 
                           <h3 className="mt-2 font-display text-lg font-bold tracking-tight text-[#F3F5F2] leading-snug">
-                            <a
-                              href={mapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-baseline gap-1.5 hover:text-[#E5A93B] transition-colors"
+                            <button
+                              type="button"
+                              onClick={() => onOpenSpotDetail(spot.id)}
+                              className="text-left inline-flex items-baseline gap-1.5 hover:text-[#E5A93B] transition-colors cursor-pointer"
                             >
                               <span>{spot.name}</span>
-                              <ExternalLink
+                              <ArrowUpRight
                                 className="h-3.5 w-3.5 shrink-0 text-[#7F968B] group-hover:text-[#E5A93B]"
                                 aria-hidden="true"
                               />
-                            </a>
+                            </button>
                           </h3>
 
                           <p className="mt-2 text-sm leading-relaxed text-[#A8BEB4] line-clamp-2">
                             {spot.shortDescription}
                           </p>
 
-                          <div className="mt-3 flex items-center gap-1.5 text-xs text-[#7F968B] tabular-nums">
-                            <Clock className="h-3.5 w-3.5 shrink-0 text-[#E5A93B]/80" aria-hidden="true" />
+                          <div className="mt-3 mb-5 flex items-center gap-1.5 text-xs text-[#7F968B] tabular-nums">
+                            <Clock
+                              className="h-3.5 w-3.5 shrink-0 text-[#E5A93B]/80"
+                              aria-hidden="true"
+                            />
                             <span className="truncate">{spot.bestTime}</span>
                           </div>
 
-                          <div className="mt-auto pt-4 mt-5 border-t border-[#182E25] flex items-center justify-between gap-2">
+                          <div className="mt-auto pt-4 border-t border-[#182E25] flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -681,14 +725,16 @@ export function ExploreSection({
                                 }`}
                               >
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{isVisited ? 'Visited' : 'Visited'}</span>
+                                <span>
+                                  {isVisited ? t.explore.visitedBadge : t.explore.markShort}
+                                </span>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => onToggleSaved(spot.id)}
                                 aria-pressed={isSaved}
-                                aria-label={isSaved ? `Remove ${spot.name} from saved` : `Save ${spot.name}`}
+                                aria-label={`${spot.name} — ${isSaved ? t.common.saved : t.common.save}`}
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                                   isSaved
                                     ? 'border-[#E5A93B]/50 bg-[#E5A93B]/15 text-[#F5C45E]'
@@ -699,16 +745,17 @@ export function ExploreSection({
                                   className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`}
                                   aria-hidden="true"
                                 />
-                                <span>{isSaved ? 'Saved' : 'Save'}</span>
+                                <span>{isSaved ? t.common.saved : t.common.save}</span>
                               </button>
                             </div>
 
                             <button
                               type="button"
-                              onClick={() => setActiveSpot(spot)}
-                              className="px-2 py-2 text-xs font-semibold text-[#E5A93B] hover:text-[#F5C45E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                              onClick={() => onOpenSpotDetail(spot.id)}
+                              className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#E5A93B] hover:text-[#F5C45E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
-                              Details
+                              <span>{t.explore.inspectShort}</span>
+                              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
@@ -719,161 +766,6 @@ export function ExploreSection({
               </section>
             );
           })}
-        </div>
-      )}
-
-      {/* Spot Field Guide Detail Modal */}
-      {activeSpot && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="spot-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setActiveSpot(null)}
-        >
-          <div
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0D1C17] border border-[#244236] text-[#F3F5F2]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="relative">
-              <SpotMedia spot={activeSpot} aspectClass="aspect-[16/9]" />
-              <button
-                type="button"
-                onClick={() => setActiveSpot(null)}
-                aria-label="Close location details"
-                className="absolute top-3.5 right-3.5 h-10 w-10 rounded-full bg-[#07110E]/80 hover:bg-[#07110E] border border-[#2B4B3E] text-[#F3F5F2] flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="p-6 sm:p-7 space-y-6">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
-                  <span className="font-semibold text-[#E5A93B]">{activeSpot.region}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{activeSpot.category}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{activeSpot.durationHours} hours</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">Best {activeSpot.bestTime}</span>
-                  {activeSpot.priceTier && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeSpot.priceTier}</span>
-                    </>
-                  )}
-                </div>
-                <h3
-                  id="spot-modal-title"
-                  className="mt-2 font-display text-2xl font-bold text-[#F3F5F2]"
-                >
-                  {activeSpot.name}
-                </h3>
-                <p className="text-sm text-[#8BA398]">{activeSpot.indonesianName}</p>
-                <p className="mt-4 text-sm leading-relaxed text-[#C8D6CF]">
-                  {activeSpot.description}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-4 border-t border-[#1A3128]">
-                <div>
-                  <p className="text-xs font-semibold text-[#E5A93B]">Local Etiquette &amp; Tip</p>
-                  <p className="mt-1.5 text-sm text-[#B5C4BC] leading-relaxed">
-                    {activeSpot.etiquetteTip}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-[#6EE7B7]">Useful Phrase Here</p>
-                  <p className="mt-1.5 text-sm font-medium text-[#F3F5F2]">
-                    “{activeSpot.localPhrase.indonesian}”
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#8BA398]">
-                    {activeSpot.localPhrase.meaning}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handlePlayPhrase(activeSpot)}
-                    disabled={speakingSpotId === activeSpot.id}
-                    className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#E5A93B] hover:text-[#F5C45E] cursor-pointer disabled:opacity-50"
-                  >
-                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
-                      {speakingSpotId === activeSpot.id ? 'Playing...' : 'Listen in Indonesian'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {itineraryDays.length > 0 && (
-                <div className="pt-4 border-t border-[#1A3128]">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#F3F5F2]">Schedule in Itinerary</p>
-                    {addedFeedback && (
-                      <span className="text-xs font-medium text-[#6EE7B7]">{addedFeedback}</span>
-                    )}
-                  </div>
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    {itineraryDays.map((day, idx) => (
-                      <button
-                        key={day.id}
-                        type="button"
-                        onClick={() => handleQuickAddToDay(day.id, activeSpot.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-[#152B23] hover:bg-[#1E3B30] text-[#E8EDE9] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <CalendarPlus className="h-3.5 w-3.5 text-[#E5A93B]" aria-hidden="true" />
-                        <span>
-                          Day {idx + 1}: {day.title}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="pt-4 border-t border-[#1A3128] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onToggleVisited(activeSpot.id)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
-                      visited[activeSpot.id]
-                        ? 'bg-[#10B981] text-[#05120D]'
-                        : 'bg-[#152B23] text-[#F3F5F2] hover:bg-[#1E3B30]'
-                    }`}
-                  >
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                    <span>{visited[activeSpot.id] ? 'Marked Visited' : 'Mark as Visited'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onToggleSaved(activeSpot.id)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium rounded-lg border border-[#244236] text-[#F3F5F2] hover:bg-[#152B23] transition-colors cursor-pointer"
-                  >
-                    <Bookmark
-                      className={`h-4 w-4 ${
-                        savedSpotIds.includes(activeSpot.id) ? 'fill-[#E5A93B] text-[#E5A93B]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>{savedSpotIds.includes(activeSpot.id) ? 'Saved' : 'Save Spot'}</span>
-                  </button>
-                </div>
-
-                <a
-                  href={getGoogleMapsSpotUrl(activeSpot)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors whitespace-nowrap shrink-0"
-                >
-                  <MapPin className="h-4 w-4" aria-hidden="true" />
-                  <span>Open in Google Maps</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
@@ -892,12 +784,12 @@ export function ExploreSection({
           >
             <div className="flex items-center justify-between gap-4">
               <h3 id="add-spot-title" className="font-display text-xl font-bold text-[#F3F5F2]">
-                Add Custom Bali Spot
+                {t.explore.modalTitle}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                aria-label="Close modal"
+                aria-label={t.explore.modalCloseAria}
                 className="h-9 w-9 rounded-lg hover:bg-[#152B23] flex items-center justify-center text-[#9BB2A7] cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -907,7 +799,7 @@ export function ExploreSection({
             <form onSubmit={handleCreateCustomSpot} className="mt-5 space-y-4">
               <div>
                 <label htmlFor="custom-spot-name" className="block text-xs font-medium text-[#9BB2A7]">
-                  Place Name
+                  {t.explore.fieldName}
                 </label>
                 <input
                   id="custom-spot-name"
@@ -915,7 +807,7 @@ export function ExploreSection({
                   required
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="e.g., Mana Uluwatu or Seniman Coffee Studio"
+                  placeholder={t.explore.fieldNamePlaceholder}
                   className="mt-1.5 w-full px-3.5 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#668075] focus:border-[#E5A93B] focus:outline-none"
                 />
               </div>
@@ -923,7 +815,7 @@ export function ExploreSection({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="custom-spot-region" className="block text-xs font-medium text-[#9BB2A7]">
-                    Region Chapter
+                    {t.explore.fieldRegion}
                   </label>
                   <select
                     id="custom-spot-region"
@@ -931,9 +823,9 @@ export function ExploreSection({
                     onChange={(e) => setCustomRegion(e.target.value as BaliRegion)}
                     className="mt-1.5 w-full px-3 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
                   >
-                    {REGION_CHAPTERS.map((ch) => (
+                    {regionChapters.map((ch) => (
                       <option key={ch.id} value={ch.id} className="bg-[#0D1C17]">
-                        {ch.id}
+                        {getRegionLabel(ch.id, lang)}
                       </option>
                     ))}
                   </select>
@@ -941,7 +833,7 @@ export function ExploreSection({
 
                 <div>
                   <label htmlFor="custom-spot-category" className="block text-xs font-medium text-[#9BB2A7]">
-                    Category
+                    {t.explore.fieldCategory}
                   </label>
                   <select
                     id="custom-spot-category"
@@ -949,9 +841,9 @@ export function ExploreSection({
                     onChange={(e) => setCustomCategory(e.target.value as SpotCategory)}
                     className="mt-1.5 w-full px-3 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
                   >
-                    {CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                    {CATEGORIES.filter((c): c is SpotCategory => c !== 'All').map((c) => (
                       <option key={c} value={c} className="bg-[#0D1C17]">
-                        {c}
+                        {getCategoryLabel(c, lang)}
                       </option>
                     ))}
                   </select>
@@ -961,20 +853,20 @@ export function ExploreSection({
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
                   <label htmlFor="custom-spot-address" className="block text-xs font-medium text-[#9BB2A7]">
-                    Area / Street for Google Maps (optional)
+                    {t.explore.fieldAddress}
                   </label>
                   <input
                     id="custom-spot-address"
                     type="text"
                     value={customAddress}
                     onChange={(e) => setCustomAddress(e.target.value)}
-                    placeholder="e.g., Jl. Pantai Suluban, Pecatu"
+                    placeholder={t.explore.fieldAddressPlaceholder}
                     className="mt-1.5 w-full px-3.5 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#668075] focus:border-[#E5A93B] focus:outline-none"
                   />
                 </div>
                 <div>
                   <label htmlFor="custom-spot-hours" className="block text-xs font-medium text-[#9BB2A7]">
-                    Est. Hours
+                    {t.explore.fieldHours}
                   </label>
                   <input
                     id="custom-spot-hours"
@@ -991,14 +883,14 @@ export function ExploreSection({
 
               <div>
                 <label htmlFor="custom-spot-desc" className="block text-xs font-medium text-[#9BB2A7]">
-                  Short Note
+                  {t.explore.fieldNote}
                 </label>
                 <textarea
                   id="custom-spot-desc"
                   rows={2}
                   value={customDescription}
                   onChange={(e) => setCustomDescription(e.target.value)}
-                  placeholder="Why you want to visit or what to order here..."
+                  placeholder={t.explore.fieldNotePlaceholder}
                   className="mt-1.5 w-full px-3.5 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#668075] focus:border-[#E5A93B] focus:outline-none resize-none"
                 />
               </div>
@@ -1009,13 +901,13 @@ export function ExploreSection({
                   onClick={() => setIsAddModalOpen(false)}
                   className="px-4 py-2.5 text-sm font-medium text-[#9BB2A7] hover:text-[#F3F5F2] cursor-pointer"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2.5 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors cursor-pointer"
                 >
-                  Save Spot
+                  {t.explore.submitSpot}
                 </button>
               </div>
             </form>

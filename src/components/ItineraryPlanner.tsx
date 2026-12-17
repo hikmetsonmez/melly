@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpRight,
   Bookmark,
   Check,
   Clock,
-  ExternalLink,
   GripVertical,
   MapPin,
   Navigation,
@@ -16,6 +16,8 @@ import {
   getGoogleMapsDayRouteUrl,
   getGoogleMapsSpotUrl,
 } from '../data/baliSpots';
+import { useLanguage } from '../i18n/LanguageContext';
+import { getCategoryLabel, getRegionLabel } from '../i18n/translations';
 import type {
   BaliSpot,
   ItineraryDay,
@@ -31,6 +33,7 @@ interface ItineraryPlannerProps {
   onChangeDays: (days: ItineraryDay[]) => void;
   onToggleSaved: (spotId: string) => void;
   onToggleVisited: (spotId: string) => void;
+  onOpenSpotDetail: (spotId: string) => void;
 }
 
 type DragPayload =
@@ -45,7 +48,9 @@ export function ItineraryPlanner({
   onChangeDays,
   onToggleSaved,
   onToggleVisited,
+  onOpenSpotDetail,
 }: ItineraryPlannerProps) {
+  const { lang, t } = useLanguage();
   const [dragPayload, setDragPayload] = useState<DragPayload | null>(null);
   const [dropTarget, setDropTarget] = useState<{ dayId: string; index: number } | null>(null);
   const [poolFilter, setPoolFilter] = useState<'saved' | 'all'>('saved');
@@ -88,7 +93,7 @@ export function ItineraryPlanner({
     const nextNum = days.length + 1;
     const newDay: ItineraryDay = {
       id: `day-${Date.now()}`,
-      title: `Bali Day ${nextNum}`,
+      title: t.itinerary.newDayTitle(nextNum),
       date: '',
       stops: [],
     };
@@ -219,7 +224,6 @@ export function ItineraryPlanner({
       return;
     }
 
-    // Moving an existing stop within the same day or across days
     const sourceDay = days.find((d) => d.id === payload.fromDayId);
     if (!sourceDay) return;
     const oldIndex = sourceDay.stops.findIndex((s) => s.instanceId === payload.instanceId);
@@ -263,15 +267,11 @@ export function ItineraryPlanner({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-mono text-[#E5A93B]">
-            Drag-and-Drop Trip Studio · Multi-Stop Google Maps Routes
-          </p>
+          <p className="text-xs font-mono text-[#E5A93B]">{t.itinerary.kicker}</p>
           <h1 className="mt-1 font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#F3F5F2]">
-            Daily Itinerary Planner
+            {t.itinerary.heading}
           </h1>
-          <p className="mt-1.5 text-sm text-[#A8BEB4]">
-            Drag saved Bali spots into custom daily schedules, reorder stops, or launch a full day’s route in Google Maps.
-          </p>
+          <p className="mt-1.5 text-sm text-[#A8BEB4]">{t.itinerary.subtitle}</p>
         </div>
 
         <button
@@ -280,41 +280,42 @@ export function ItineraryPlanner({
           className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start md:self-auto"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Day</span>
+          <span>{t.itinerary.addDayBtn}</span>
         </button>
       </div>
 
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Rail: Saved Spots Pool */}
         <aside className="lg:col-span-4 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 lg:sticky lg:top-24">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#F3F5F2]">Spot Pool</h2>
-              <p className="text-xs text-[#8BA398]">Drag any spot onto a day schedule</p>
+              <h2 className="font-display text-lg font-bold text-[#F3F5F2]">
+                {t.itinerary.poolTitle}
+              </h2>
+              <p className="text-xs text-[#8BA398]">{t.itinerary.poolSubtitle}</p>
             </div>
-            <div className="inline-flex p-0.5 bg-[#07110E] border border-[#1E372D] rounded-md">
+            <div className="inline-flex p-0.5 bg-[#07110E] border border-[#1E372D] rounded-md shrink-0">
               <button
                 type="button"
                 onClick={() => setPoolFilter('saved')}
-                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   poolFilter === 'saved'
                     ? 'bg-[#E5A93B] text-[#07110E] font-semibold'
                     : 'text-[#8BA398] hover:text-[#F3F5F2]'
                 }`}
               >
-                Saved ({savedSpotIds.length})
+                {t.itinerary.poolSaved} ({savedSpotIds.length})
               </button>
               <button
                 type="button"
                 onClick={() => setPoolFilter('all')}
-                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   poolFilter === 'all'
                     ? 'bg-[#E5A93B] text-[#07110E] font-semibold'
                     : 'text-[#8BA398] hover:text-[#F3F5F2]'
                 }`}
               >
-                All ({spots.length})
+                {t.itinerary.poolAll} ({spots.length})
               </button>
             </div>
           </div>
@@ -322,23 +323,20 @@ export function ItineraryPlanner({
           <div className="mt-4 space-y-2.5 max-h-[580px] overflow-y-auto pr-1">
             {poolSpots.length === 0 ? (
               <div className="py-8 text-center">
-                <p className="text-sm font-medium text-[#F3F5F2]">No saved spots yet</p>
-                <p className="mt-1 text-xs text-[#8BA398]">
-                  Switch to “All” above or bookmark places from Explore.
-                </p>
+                <p className="text-sm font-medium text-[#F3F5F2]">{t.itinerary.noSavedTitle}</p>
+                <p className="mt-1 text-xs text-[#8BA398]">{t.itinerary.noSavedSubtitle}</p>
                 <button
                   type="button"
                   onClick={() => setPoolFilter('all')}
                   className="mt-3 px-3 py-1.5 text-xs font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-md cursor-pointer"
                 >
-                  Show All Bali Spots
+                  {t.itinerary.showAllSpotsBtn}
                 </button>
               </div>
             ) : (
               poolSpots.map((spot) => {
                 const count = scheduledCounts[spot.id] || 0;
                 const isSaved = savedSpotIds.includes(spot.id);
-                const mapsUrl = getGoogleMapsSpotUrl(spot);
 
                 return (
                   <div
@@ -355,18 +353,17 @@ export function ItineraryPlanner({
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <a
-                            href={mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sm font-semibold text-[#F3F5F2] hover:text-[#E5A93B] leading-snug truncate transition-colors"
+                          <button
+                            type="button"
+                            onClick={() => onOpenSpotDetail(spot.id)}
+                            className="text-left text-sm font-semibold text-[#F3F5F2] hover:text-[#E5A93B] leading-snug truncate transition-colors cursor-pointer"
                           >
                             {spot.name}
-                          </a>
+                          </button>
                           <button
                             type="button"
                             onClick={() => onToggleSaved(spot.id)}
-                            aria-label={isSaved ? 'Remove from saved' : 'Save spot'}
+                            aria-label={isSaved ? t.common.saved : t.common.save}
                             className="p-0.5 text-[#7F968B] hover:text-[#E5A93B] shrink-0 cursor-pointer"
                           >
                             <Bookmark
@@ -378,24 +375,25 @@ export function ItineraryPlanner({
                         </div>
 
                         <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#8BA398]">
-                          <span>{spot.region}</span>
+                          <span>{getRegionLabel(spot.region, lang)}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{spot.durationHours}h</span>
+                          <span className="tabular-nums">
+                            {spot.durationHours} {t.common.hoursShort}
+                          </span>
                           {count > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="font-medium text-[#6EE7B7] tabular-nums">
-                                Scheduled ×{count}
+                                {t.itinerary.plannedTimes(count)}
                               </span>
                             </>
                           )}
                         </div>
 
-                        {/* Keyboard / Mobile Quick-Add to Day */}
                         {days.length > 0 && (
                           <div className="mt-2.5 flex items-center gap-1.5">
                             <select
-                              aria-label={`Add ${spot.name} to a day`}
+                              aria-label={`${spot.name} — ${t.itinerary.addToDayPlaceholder}`}
                               defaultValue=""
                               onChange={(e) => {
                                 if (e.target.value) {
@@ -406,11 +404,11 @@ export function ItineraryPlanner({
                               className="w-full px-2 py-1 text-[11px] bg-[#13261F] border border-[#244236] rounded-md text-[#D6E1DB] focus:border-[#E5A93B] focus:outline-none cursor-pointer"
                             >
                               <option value="" disabled>
-                                + Add to day...
+                                {t.itinerary.addToDayPlaceholder}
                               </option>
                               {days.map((d, idx) => (
                                 <option key={d.id} value={d.id}>
-                                  Day {idx + 1}: {d.title}
+                                  {t.itinerary.dayTitlePrefix(idx + 1)}: {d.title}
                                 </option>
                               ))}
                             </select>
@@ -425,23 +423,21 @@ export function ItineraryPlanner({
           </div>
         </aside>
 
-        {/* Right Canvas: Custom Daily Travel Schedules */}
+        {/* Right Canvas */}
         <div className="lg:col-span-8 space-y-6">
           {days.length === 0 ? (
             <div className="rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-12 text-center">
               <p className="font-display text-xl font-semibold text-[#F3F5F2]">
-                Start your custom Bali itinerary
+                {t.itinerary.emptyDaysTitle}
               </p>
-              <p className="mt-2 text-sm text-[#A8BEB4]">
-                Create your first travel day and drag saved spots from the left panel into your timeline.
-              </p>
+              <p className="mt-2 text-sm text-[#A8BEB4]">{t.itinerary.emptyDaysSubtitle}</p>
               <button
                 type="button"
                 onClick={handleAddDay}
                 className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Create Day 1</span>
+                <span>{t.itinerary.createDay1Btn}</span>
               </button>
             </div>
           ) : (
@@ -471,25 +467,26 @@ export function ItineraryPlanner({
                       : 'border-[#1E372D] bg-[#0D1C17]'
                   }`}
                 >
-                  {/* Day Header */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#1A3128]">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 text-xs text-[#8BA398]">
                         <span className="font-mono font-medium text-[#E5A93B] tabular-nums">
-                          Day {String(dayIdx + 1).padStart(2, '0')}
+                          {t.itinerary.dayTitlePrefix(dayIdx + 1)}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">
-                          {day.stops.length} {day.stops.length === 1 ? 'stop' : 'stops'}
+                          {t.itinerary.stopsCount(day.stops.length)}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">~{totalHours}h exploring</span>
+                        <span className="tabular-nums">
+                          ~{totalHours} {t.common.hoursExplore}
+                        </span>
                       </div>
                       <input
                         type="text"
                         value={day.title}
                         onChange={(e) => handleUpdateDay(day.id, { title: e.target.value })}
-                        aria-label={`Day ${dayIdx + 1} title`}
+                        aria-label={t.itinerary.dayTitlePrefix(dayIdx + 1)}
                         className="mt-1 w-full font-display text-xl font-bold text-[#F3F5F2] bg-transparent border-b border-transparent hover:border-[#244236] focus:border-[#E5A93B] focus:outline-none pb-0.5"
                       />
                     </div>
@@ -499,7 +496,7 @@ export function ItineraryPlanner({
                         type="date"
                         value={day.date}
                         onChange={(e) => handleUpdateDay(day.id, { date: e.target.value })}
-                        aria-label={`Date for Day ${dayIdx + 1}`}
+                        aria-label={`${t.itinerary.dayTitlePrefix(dayIdx + 1)} date`}
                         className="px-2.5 py-1.5 text-xs font-mono tabular-nums border border-[#244236] rounded-lg bg-[#07110E] text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
                       />
 
@@ -511,14 +508,14 @@ export function ItineraryPlanner({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#E5A93B] bg-[#13261F] border border-[#28473A] hover:border-[#E5A93B]/60 rounded-lg transition-colors whitespace-nowrap shrink-0"
                         >
                           <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Route on Maps</span>
+                          <span>{t.itinerary.routeOnMaps}</span>
                         </a>
                       )}
 
                       <button
                         type="button"
                         onClick={() => handleDeleteDay(day.id)}
-                        aria-label={`Delete Day ${dayIdx + 1}`}
+                        aria-label={t.itinerary.deleteDayAria(dayIdx + 1)}
                         className="p-2 text-[#7F968B] hover:text-[#FCA5A5] hover:bg-[#2A1215] rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -526,7 +523,6 @@ export function ItineraryPlanner({
                     </div>
                   </div>
 
-                  {/* Stops List / Drop Zone */}
                   <div className="mt-4 space-y-2.5">
                     {day.stops.length === 0 ? (
                       <div
@@ -537,9 +533,7 @@ export function ItineraryPlanner({
                         }`}
                       >
                         <p className="text-sm font-medium">
-                          {isDropTargetDay
-                            ? 'Release to schedule this Bali spot here'
-                            : 'Drop saved Bali spots here to build this day'}
+                          {isDropTargetDay ? t.itinerary.dropHereActive : t.itinerary.dropHereIdle}
                         </p>
                       </div>
                     ) : (
@@ -581,27 +575,29 @@ export function ItineraryPlanner({
                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div className="min-w-0">
                                       <div className="flex flex-wrap items-center gap-2">
-                                        <a
-                                          href={mapsUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="font-display text-base font-bold text-[#F3F5F2] hover:text-[#E5A93B] inline-flex items-center gap-1.5 transition-colors"
+                                        <button
+                                          type="button"
+                                          onClick={() => onOpenSpotDetail(spot.id)}
+                                          className="text-left font-display text-base font-bold text-[#F3F5F2] hover:text-[#E5A93B] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                                         >
                                           <span>{spot.name}</span>
-                                          <ExternalLink
+                                          <ArrowUpRight
                                             className="h-3.5 w-3.5 text-[#7F968B]"
                                             aria-hidden="true"
                                           />
-                                        </a>
+                                        </button>
                                         {isVisited && (
                                           <span className="text-xs font-medium text-[#6EE7B7]">
-                                            · Visited
+                                            · {t.explore.visitedBadge}
                                           </span>
                                         )}
                                       </div>
                                       <p className="text-xs text-[#8BA398]">
-                                        {spot.region} · {spot.category} ·{' '}
-                                        <span className="tabular-nums">{spot.durationHours}h</span>
+                                        {getRegionLabel(spot.region, lang)} ·{' '}
+                                        {getCategoryLabel(spot.category, lang)} ·{' '}
+                                        <span className="tabular-nums">
+                                          {spot.durationHours} {t.common.hoursShort}
+                                        </span>
                                       </p>
                                     </div>
 
@@ -616,7 +612,7 @@ export function ItineraryPlanner({
                                               timeSlot: e.target.value,
                                             })
                                           }
-                                          aria-label={`Time for ${spot.name}`}
+                                          aria-label={`${spot.name} time`}
                                           className="font-mono text-xs tabular-nums text-[#F3F5F2] bg-transparent focus:outline-none"
                                         />
                                       </label>
@@ -625,7 +621,7 @@ export function ItineraryPlanner({
                                         href={mapsUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        aria-label={`Open ${spot.name} on Google Maps`}
+                                        aria-label={`${spot.name} — ${t.spotDetail.viewOnGoogleMaps}`}
                                         className="p-1.5 text-[#A8BEB4] hover:text-[#E5A93B] hover:bg-[#13261F] rounded-md transition-colors"
                                       >
                                         <MapPin className="h-4 w-4" />
@@ -634,7 +630,11 @@ export function ItineraryPlanner({
                                       <button
                                         type="button"
                                         onClick={() => onToggleVisited(spot.id)}
-                                        aria-label={isVisited ? 'Unmark visited' : 'Mark visited'}
+                                        aria-label={
+                                          isVisited
+                                            ? t.spotDetail.markedVisited
+                                            : t.spotDetail.markVisited
+                                        }
                                         className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                                           isVisited
                                             ? 'bg-[#10B981] text-[#05120D]'
@@ -648,7 +648,7 @@ export function ItineraryPlanner({
                                         type="button"
                                         onClick={() => handleMoveStopWithinDay(day.id, stopIdx, -1)}
                                         disabled={stopIdx === 0}
-                                        aria-label="Move stop up"
+                                        aria-label={t.itinerary.moveUpAria}
                                         className="p-1.5 text-[#A8BEB4] hover:bg-[#13261F] hover:text-[#F3F5F2] rounded-md disabled:opacity-30 cursor-pointer"
                                       >
                                         <ArrowUp className="h-3.5 w-3.5" />
@@ -657,7 +657,7 @@ export function ItineraryPlanner({
                                         type="button"
                                         onClick={() => handleMoveStopWithinDay(day.id, stopIdx, 1)}
                                         disabled={stopIdx === day.stops.length - 1}
-                                        aria-label="Move stop down"
+                                        aria-label={t.itinerary.moveDownAria}
                                         className="p-1.5 text-[#A8BEB4] hover:bg-[#13261F] hover:text-[#F3F5F2] rounded-md disabled:opacity-30 cursor-pointer"
                                       >
                                         <ArrowDown className="h-3.5 w-3.5" />
@@ -665,7 +665,7 @@ export function ItineraryPlanner({
                                       <button
                                         type="button"
                                         onClick={() => handleRemoveStop(day.id, stop.instanceId)}
-                                        aria-label={`Remove ${spot.name} from day`}
+                                        aria-label={t.itinerary.removeStopAria}
                                         className="p-1.5 text-[#7F968B] hover:text-[#FCA5A5] hover:bg-[#2A1215] rounded-md transition-colors cursor-pointer"
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
@@ -681,7 +681,7 @@ export function ItineraryPlanner({
                                         note: e.target.value,
                                       })
                                     }
-                                    placeholder="Add timing tip, driver pickup note, or café stop..."
+                                    placeholder={t.itinerary.notePlaceholder}
                                     className="w-full px-3 py-1.5 text-xs bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#637C71] focus:border-[#E5A93B] focus:outline-none"
                                   />
                                 </div>
@@ -692,9 +692,11 @@ export function ItineraryPlanner({
                       })
                     )}
 
-                    {dropTarget?.dayId === day.id && dropTarget.index === day.stops.length && day.stops.length > 0 && (
-                      <div className="h-1 rounded-full bg-[#E5A93B] my-1.5" />
-                    )}
+                    {dropTarget?.dayId === day.id &&
+                      dropTarget.index === day.stops.length &&
+                      day.stops.length > 0 && (
+                        <div className="h-1 rounded-full bg-[#E5A93B] my-1.5" />
+                      )}
                   </div>
                 </section>
               );

@@ -53,7 +53,9 @@ service cloud.firestore {
         'Seminyak',
         'Nusa Penida',
         'East Bali',
-        'North & Kintamani'
+        'North & Kintamani',
+        'Sanur & Nusa Dua',
+        'West Bali & Tabanan'
       ];
     }
 
@@ -63,6 +65,7 @@ service cloud.firestore {
         'Beach Clubs',
         'Temples',
         'Waterfalls & Nature',
+        'Fine Dining & Restaurants',
         'Warungs & Cafes',
         'Markets & Hidden Gems'
       ];
@@ -70,7 +73,7 @@ service cloud.firestore {
 
     function isValidSavedSpotIdsList(list) {
       return list is list
-        && list.size() <= 100
+        && list.size() <= 200
         && (list.size() == 0 || (list[0] is string && isValidId(list[0])));
     }
 

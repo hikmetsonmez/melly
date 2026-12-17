@@ -44,45 +44,45 @@ export const DEFAULT_SAVED_SPOT_IDS: string[] = [
 export const DEFAULT_ITINERARY_DAYS: ItineraryDay[] = [
   {
     id: 'day-1',
-    title: 'Uluwatu Cliffs, Suluban & Sunset Kecak',
+    title: 'Uluwatu Falezleri, Suluban ve Gün Batımı Kecak',
     date: '',
     stops: [
       {
         instanceId: 'seed-stop-1',
         spotId: 'suka-espresso-uluwatu',
         timeSlot: '08:00',
-        note: 'Kintamani espresso and breakfast before heading to the caves.',
+        note: 'Mağara koyuna inmeden önce Kintamani espressosu ve kahvaltı.',
       },
       {
         instanceId: 'seed-stop-2',
         spotId: 'suluban-beach',
         timeSlot: '10:00',
-        note: 'Explore Blue Point sea cave at low tide and watch the reef break.',
+        note: 'Alçak gelgitte Blue Point deniz mağarasını gez ve resif dalgalarını izle.',
       },
       {
         instanceId: 'seed-stop-3',
         spotId: 'uluwatu-temple',
         timeSlot: '16:30',
-        note: 'Secure Kecak fire dance tickets at the cliff gate before sunset.',
+        note: 'Gün batımından önce falez kapısından Kecak ateş dansı bileti al.',
       },
     ],
   },
   {
     id: 'day-2',
-    title: 'Ubud Subak Terraces & Sacred Springs',
+    title: 'Ubud Subak Terasları ve Kutsal Pınarlar',
     date: '',
     stops: [
       {
         instanceId: 'seed-stop-4',
         spotId: 'tegallalang-rice-terraces',
         timeSlot: '07:00',
-        note: 'Catch morning valley mist along the lower terrace ridges.',
+        note: 'Alt teras sırtlarında sabah vadisinin sisini yakala.',
       },
       {
         instanceId: 'seed-stop-5',
         spotId: 'tirta-empul',
         timeSlot: '10:30',
-        note: 'Bring dry change of clothes for the spring water ritual.',
+        note: 'Kaynak suyu arınma ritüeli için yedek kuru kıyafet getir.',
       },
     ],
   },

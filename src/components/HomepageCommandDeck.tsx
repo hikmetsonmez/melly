@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
+  ArrowUpRight,
   CalendarDays,
   Clock,
-  ExternalLink,
   Languages,
   MapPin,
   Sun,
   Volume2,
 } from 'lucide-react';
-import { getGoogleMapsSpotUrl } from '../data/baliSpots';
+import { useLanguage } from '../i18n/LanguageContext';
 import type {
   BaliRegion,
   BaliSpot,
@@ -27,44 +27,51 @@ interface HomepageCommandDeckProps {
   visited: Record<string, VisitedRecord>;
   itineraryDays: ItineraryDay[];
   onNavigate: (section: NavSection) => void;
+  onOpenSpotDetail: (spotId: string) => void;
   onJumpToRegion?: (region: BaliRegion) => void;
 }
 
-// Reference approximate mid-market exchange rates per 1 unit of foreign currency -> IDR
-const CURRENCY_RATES_TO_IDR: Record<string, { label: string; symbol: string; rate: number }> = {
-  USD: { label: 'US Dollar', symbol: '$', rate: 16200 },
-  EUR: { label: 'Euro', symbol: '€', rate: 17500 },
-  GBP: { label: 'British Pound', symbol: '£', rate: 20600 },
-  AUD: { label: 'Australian Dollar', symbol: 'A$', rate: 10500 },
-  TRY: { label: 'Turkish Lira', symbol: '₺', rate: 455 },
+const CURRENCY_RATES_TO_IDR: Record<string, { symbol: string; rate: number }> = {
+  USD: { symbol: '$', rate: 16200 },
+  EUR: { symbol: '€', rate: 17500 },
+  GBP: { symbol: '£', rate: 20600 },
+  AUD: { symbol: 'A$', rate: 10500 },
+  TRY: { symbol: '₺', rate: 455 },
 };
-
-const IDR_BENCHMARKS = [
-  { idr: 50000, label: '50k · Warung meal' },
-  { idr: 150000, label: '150k · Scooter / day' },
-  { idr: 650000, label: '650k · Private driver' },
-];
 
 export function HomepageCommandDeck({
   spots,
   visited,
   itineraryDays,
   onNavigate,
+  onOpenSpotDetail,
   onJumpToRegion,
 }: HomepageCommandDeckProps) {
-  // 1. Quick Phrase Translator state
+  const { lang, t } = useLanguage();
+
+  // 1. Quick Text Translator (syncs source language to active UI language)
   const [quickSource, setQuickSource] = useState('');
   const [quickTargetLang, setQuickTargetLang] = useState<'id' | 'ban'>('id');
   const [quickResult, setQuickResult] = useState<TranslationResult | null>(null);
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const translateAbortRef = useRef<AbortController | null>(null);
 
-  // 2. Bali Currency Converter + WITA Live Clock state
+  // 2. Bali Currency Converter (Default: USD) + Live WITA Clock
   const [currency, setCurrency] = useState<string>('USD');
   const [idrAmount, setIdrAmount] = useState<string>('150000');
+  const [foreignAmount, setForeignAmount] = useState<string>(
+    (150000 / CURRENCY_RATES_TO_IDR.USD.rate).toFixed(2),
+  );
   const [baliTimeLabel, setBaliTimeLabel] = useState<string>('');
-  const [baliDayPeriod, setBaliDayPeriod] = useState<string>('');
+  const [baliPeriodKey, setBaliPeriodKey] = useState<'morning' | 'midday' | 'golden' | 'evening' | 'fallback'>('golden');
+
+  useEffect(() => {
+    return () => {
+      translateAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     const updateBaliClock = () => {
@@ -79,17 +86,17 @@ export function HomepageCommandDeck({
         const hourNum = Number(timeStr.split(':')[0] || 12);
         setBaliTimeLabel(`${timeStr} WITA`);
         if (hourNum >= 5 && hourNum < 10) {
-          setBaliDayPeriod('Golden morning · ideal for rice terraces & waterfalls');
+          setBaliPeriodKey('morning');
         } else if (hourNum >= 10 && hourNum < 15) {
-          setBaliDayPeriod('Midday sun · great for beach clubs & shaded cafes');
+          setBaliPeriodKey('midday');
         } else if (hourNum >= 15 && hourNum < 19) {
-          setBaliDayPeriod('Golden hour window · sunset cliffs ~18:15 WITA');
+          setBaliPeriodKey('golden');
         } else {
-          setBaliDayPeriod('Island twilight · evening warungs & night markets');
+          setBaliPeriodKey('evening');
         }
       } catch {
         setBaliTimeLabel('UTC+8 WITA');
-        setBaliDayPeriod('Sunset window ~18:15 WITA');
+        setBaliPeriodKey('fallback');
       }
     };
     updateBaliClock();
@@ -97,16 +104,54 @@ export function HomepageCommandDeck({
     return () => window.clearInterval(timer);
   }, []);
 
+  const baliDayPeriod =
+    baliPeriodKey === 'morning'
+      ? t.commandDeck.periodMorning
+      : baliPeriodKey === 'midday'
+        ? t.commandDeck.periodMidday
+        : baliPeriodKey === 'golden'
+          ? t.commandDeck.periodGolden
+          : baliPeriodKey === 'evening'
+            ? t.commandDeck.periodEvening
+            : t.commandDeck.periodFallback;
+
   const rateInfo = CURRENCY_RATES_TO_IDR[currency] ?? CURRENCY_RATES_TO_IDR.USD;
-  const numericIdr = Math.max(0, Number(idrAmount.replace(/[^0-9.]/g, '')) || 0);
-  const convertedForeign = numericIdr / rateInfo.rate;
+
+  const handleIdrChange = (rawIdr: string) => {
+    setIdrAmount(rawIdr);
+    const cleaned = rawIdr.trim();
+    if (!cleaned) {
+      setForeignAmount('');
+      return;
+    }
+    const val = Math.max(0, Number(cleaned.replace(/[^0-9.]/g, '')) || 0);
+    setForeignAmount((val / rateInfo.rate).toFixed(2));
+  };
 
   const handleForeignChange = (rawForeign: string) => {
-    const val = Math.max(0, Number(rawForeign.replace(/[^0-9.]/g, '')) || 0);
+    setForeignAmount(rawForeign);
+    const cleaned = rawForeign.trim();
+    if (!cleaned) {
+      setIdrAmount('');
+      return;
+    }
+    const val = Math.max(0, Number(cleaned.replace(/[^0-9.]/g, '')) || 0);
     setIdrAmount(String(Math.round(val * rateInfo.rate)));
   };
 
-  // 3. Trip Progress & Next Itinerary Stops
+  const handleCurrencyChange = (nextCurrency: string) => {
+    setCurrency(nextCurrency);
+    const nextRate = CURRENCY_RATES_TO_IDR[nextCurrency]?.rate ?? CURRENCY_RATES_TO_IDR.USD.rate;
+    const cleanedIdr = idrAmount.trim();
+    if (!cleanedIdr) {
+      setForeignAmount('');
+      return;
+    }
+    const val = Math.max(0, Number(cleanedIdr.replace(/[^0-9.]/g, '')) || 0);
+    setForeignAmount((val / nextRate).toFixed(2));
+  };
+
+  // 3. Trip Progress & Next Stops
   const spotById = useMemo(() => {
     const m = new Map<string, BaliSpot>();
     spots.forEach((s) => m.set(s.id, s));
@@ -136,10 +181,13 @@ export function HomepageCommandDeck({
       );
   }, [previewDay, spotById]);
 
-  const handleQuickTranslate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = quickSource.trim();
+  const translateQuickPhrase = async (rawText: string, targetLang: 'id' | 'ban') => {
+    const text = rawText.trim();
     if (!text) return;
+
+    translateAbortRef.current?.abort();
+    const controller = new AbortController();
+    translateAbortRef.current = controller;
 
     setQuickLoading(true);
     setQuickError(null);
@@ -149,18 +197,42 @@ export function HomepageCommandDeck({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text,
-          sourceLang: 'en',
-          targetLang: quickTargetLang,
+          sourceLang: lang,
+          targetLang,
+          uiLang: lang,
           tone: 'polite',
         }),
+        signal: controller.signal,
       });
       const data = (await res.json()) as TranslationResult & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'Could not translate phrase.');
-      setQuickResult(data);
+      if (!res.ok) throw new Error(data.error || t.commandDeck.translateError);
+      if (translateAbortRef.current === controller) {
+        setQuickResult(data);
+      }
     } catch (err) {
-      setQuickError(err instanceof Error ? err.message : 'Translation failed.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      if (translateAbortRef.current === controller) {
+        setQuickError(err instanceof Error ? err.message : t.commandDeck.translateError);
+      }
     } finally {
-      setQuickLoading(false);
+      if (translateAbortRef.current === controller) {
+        setQuickLoading(false);
+        translateAbortRef.current = null;
+      }
+    }
+  };
+
+  const handleQuickTranslate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await translateQuickPhrase(quickSource, quickTargetLang);
+  };
+
+  const handleSelectQuickTargetLang = (nextLang: 'id' | 'ban') => {
+    setQuickTargetLang(nextLang);
+    if (quickSource.trim() && quickResult) {
+      void translateQuickPhrase(quickSource, nextLang);
     }
   };
 
@@ -175,40 +247,43 @@ export function HomepageCommandDeck({
   };
 
   return (
-    <section aria-label="Bali traveler command deck" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* Widget 1: Live Bali Weather & Surf Conditions (7 cols) */}
+    <section
+      aria-label={t.commandDeck.ariaLabel}
+      className="grid grid-cols-1 lg:grid-cols-12 gap-5"
+    >
+      {/* Widget 1: Live Bali Weather & Surf (7 columns) */}
       <BaliWeatherSurfWidget onJumpToRegion={onJumpToRegion} />
 
-      {/* Widget 2: Quick Phrase Translator (5 cols) */}
+      {/* Widget 2: Quick Bali Translator (5 columns) */}
       <div className="lg:col-span-5 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#E5A93B]">
               <Languages className="h-4 w-4" aria-hidden="true" />
-              <span>Quick Bali Translator</span>
+              <span>{t.commandDeck.quickTranslatorTitle}</span>
             </div>
             <div className="inline-flex p-0.5 bg-[#07110E] border border-[#1E372D] rounded-md">
               <button
                 type="button"
-                onClick={() => setQuickTargetLang('id')}
-                className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors cursor-pointer ${
+                onClick={() => handleSelectQuickTargetLang('id')}
+                className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                   quickTargetLang === 'id'
                     ? 'bg-[#173027] text-[#F3F5F2]'
                     : 'text-[#89A297] hover:text-[#F3F5F2]'
                 }`}
               >
-                Indonesian
+                {t.commandDeck.indonesian}
               </button>
               <button
                 type="button"
-                onClick={() => setQuickTargetLang('ban')}
-                className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors cursor-pointer ${
+                onClick={() => handleSelectQuickTargetLang('ban')}
+                className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                   quickTargetLang === 'ban'
                     ? 'bg-[#173027] text-[#F3F5F2]'
                     : 'text-[#89A297] hover:text-[#F3F5F2]'
                 }`}
               >
-                Balinese
+                {t.commandDeck.balinese}
               </button>
             </div>
           </div>
@@ -218,8 +293,8 @@ export function HomepageCommandDeck({
               type="text"
               value={quickSource}
               onChange={(e) => setQuickSource(e.target.value)}
-              placeholder="e.g., How much to Uluwatu Temple?"
-              aria-label="Quick English phrase to translate"
+              placeholder={t.commandDeck.quickPlaceholder}
+              aria-label={t.commandDeck.quickInputAria}
               className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#668075] focus:border-[#E5A93B] focus:outline-none"
             />
             <button
@@ -227,13 +302,11 @@ export function HomepageCommandDeck({
               disabled={!quickSource.trim() || quickLoading}
               className="px-4 py-2.5 text-xs font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-45 cursor-pointer"
             >
-              {quickLoading ? '...' : 'Translate'}
+              {quickLoading ? '...' : t.commandDeck.translateBtn}
             </button>
           </form>
 
-          {quickError && (
-            <p className="mt-3 text-xs text-[#FCA5A5]">{quickError}</p>
-          )}
+          {quickError && <p className="mt-3 text-xs text-[#FCA5A5]">{quickError}</p>}
 
           {quickResult ? (
             <div className="mt-4 pt-3.5 border-t border-[#1A3128] space-y-1.5">
@@ -245,61 +318,58 @@ export function HomepageCommandDeck({
                   type="button"
                   onClick={() => void handleQuickSpeak()}
                   disabled={speaking}
-                  aria-label="Listen to translation"
+                  aria-label={t.common.listen}
                   className="p-2 rounded-lg bg-[#152B23] hover:bg-[#1E3B30] text-[#E5A93B] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Volume2 className="h-4 w-4" />
                 </button>
               </div>
               {quickResult.phoneticGuide && (
-                <p className="font-mono text-xs text-[#6EE7B7]">
-                  {quickResult.phoneticGuide}
-                </p>
+                <p className="font-mono text-xs text-[#6EE7B7]">{quickResult.phoneticGuide}</p>
               )}
               {quickResult.culturalTip && (
-                <p className="text-xs text-[#9BB2A7] line-clamp-2">
-                  {quickResult.culturalTip}
-                </p>
+                <p className="text-xs text-[#9BB2A7] line-clamp-2">{quickResult.culturalTip}</p>
               )}
             </div>
           ) : (
             <div className="mt-3.5 flex flex-wrap gap-1.5">
-              {['No spicy, please', 'Where is the surf beach?', 'Thank you very much'].map(
-                (sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => setQuickSource(sample)}
-                    className="px-2.5 py-1 text-[11px] text-[#A8BEB4] bg-[#13261F] hover:bg-[#1B352B] hover:text-[#F3F5F2] rounded-md transition-colors cursor-pointer"
-                  >
-                    “{sample}”
-                  </button>
-                ),
-              )}
+              {t.commandDeck.quickSamples.map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => {
+                    setQuickSource(sample);
+                    void translateQuickPhrase(sample, quickTargetLang);
+                  }}
+                  className="px-2.5 py-1 text-[11px] text-[#A8BEB4] bg-[#13261F] hover:bg-[#1B352B] hover:text-[#F3F5F2] rounded-md transition-colors cursor-pointer"
+                >
+                  “{sample}”
+                </button>
+              ))}
             </div>
           )}
         </div>
 
         <div className="mt-4 pt-3 border-t border-[#182E25] flex items-center justify-between text-xs">
-          <span className="text-[#7F968B]">Voice input &amp; phrasebook in Studio</span>
+          <span className="text-[#7F968B]">{t.commandDeck.translatorFooterHint}</span>
           <button
             type="button"
             onClick={() => onNavigate('translator')}
             className="inline-flex items-center gap-1 font-semibold text-[#E5A93B] hover:text-[#F5C45E] cursor-pointer whitespace-nowrap"
           >
-            <span>Full Studio</span>
+            <span>{t.commandDeck.openFullTranslator}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Widget 3: Bali Currency Converter & Live WITA Timing (6 cols) */}
+      {/* Widget 3: Bali Currency Converter & Live WITA Clock (6 columns) */}
       <div className="lg:col-span-6 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#E5A93B]">
               <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-              <span>IDR Currency &amp; Bali Time</span>
+              <span>{t.commandDeck.currencyTitle}</span>
             </div>
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#6EE7B7] tabular-nums">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -310,7 +380,7 @@ export function HomepageCommandDeck({
           <div className="mt-3.5 grid grid-cols-2 gap-2.5">
             <div>
               <label htmlFor="idr-input" className="block text-[11px] text-[#7F968B]">
-                Indonesian Rupiah (IDR)
+                {t.commandDeck.idrLabel}
               </label>
               <input
                 id="idr-input"
@@ -318,7 +388,7 @@ export function HomepageCommandDeck({
                 min="0"
                 step="10000"
                 value={idrAmount}
-                onChange={(e) => setIdrAmount(e.target.value)}
+                onChange={(e) => handleIdrChange(e.target.value)}
                 className="mt-1 w-full px-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
               />
             </div>
@@ -326,12 +396,12 @@ export function HomepageCommandDeck({
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="foreign-input" className="text-[11px] text-[#7F968B]">
-                  Convert ({currency})
+                  {t.commandDeck.equivalentLabel} ({currency})
                 </label>
                 <select
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  aria-label="Target currency"
+                  onChange={(e) => handleCurrencyChange(e.target.value)}
+                  aria-label={t.commandDeck.targetCurrencyAria}
                   className="text-[11px] font-mono bg-transparent text-[#E5A93B] focus:outline-none cursor-pointer"
                 >
                   {Object.keys(CURRENCY_RATES_TO_IDR).map((code) => (
@@ -346,20 +416,19 @@ export function HomepageCommandDeck({
                 type="number"
                 min="0"
                 step="1"
-                value={Number.isFinite(convertedForeign) ? convertedForeign.toFixed(2) : '0.00'}
+                value={foreignAmount}
                 onChange={(e) => handleForeignChange(e.target.value)}
                 className="mt-1 w-full px-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#E5A93B] focus:border-[#E5A93B] focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Quick Bali Cash Benchmarks */}
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {IDR_BENCHMARKS.map((b) => (
+            {t.commandDeck.benchmarks.map((b) => (
               <button
                 key={b.idr}
                 type="button"
-                onClick={() => setIdrAmount(String(b.idr))}
+                onClick={() => handleIdrChange(String(b.idr))}
                 className="px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#B5C4BC] bg-[#13261F] hover:bg-[#1B352B] hover:text-[#F3F5F2] rounded-md transition-colors cursor-pointer"
               >
                 {b.label}
@@ -374,16 +443,16 @@ export function HomepageCommandDeck({
         </div>
       </div>
 
-      {/* Widget 4: Trip Progress & Itinerary Preview (6 cols) */}
+      {/* Widget 4: Trip Progress & Itinerary Preview (6 columns) */}
       <div className="lg:col-span-6 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#6EE7B7]">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              <span>Your Bali Trip</span>
+              <span>{t.commandDeck.tripTitle}</span>
             </div>
             <span className="font-mono text-xs text-[#E5A93B] tabular-nums">
-              {visitedCount}/{spots.length} visited
+              {visitedCount}/{spots.length} {t.commandDeck.visitedRatioSuffix}
             </span>
           </div>
 
@@ -395,27 +464,24 @@ export function HomepageCommandDeck({
           </div>
 
           <p className="mt-2 text-[11px] text-[#7F968B] tabular-nums">
-            {visitedRegionsCount} of 7 regions explored · {itineraryDays.length}{' '}
-            {itineraryDays.length === 1 ? 'day' : 'days'} scheduled
+            {t.commandDeck.regionsProgress(visitedRegionsCount, itineraryDays.length)}
           </p>
 
-          {/* Upcoming itinerary preview */}
           <div className="mt-3.5 pt-3 border-t border-[#182E25] space-y-2">
             <p className="text-[11px] font-medium text-[#B5C4BC] truncate">
-              {previewDay ? `Day 1 · ${previewDay.title}` : 'No days planned yet'}
+              {previewDay
+                ? `${t.commandDeck.day1Prefix}${previewDay.title}`
+                : t.commandDeck.noPlannedDay}
             </p>
             {previewStops.length === 0 ? (
-              <p className="text-xs text-[#7F968B]">
-                Drag saved spots into custom days inside the Itinerary Planner.
-              </p>
+              <p className="text-xs text-[#7F968B]">{t.commandDeck.emptyStopsHint}</p>
             ) : (
               previewStops.map(({ stop, spot }) => (
-                <a
+                <button
                   key={stop.instanceId}
-                  href={getGoogleMapsSpotUrl(spot)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 text-xs text-[#D5E0DA] hover:text-[#E5A93B] transition-colors group"
+                  type="button"
+                  onClick={() => onOpenSpotDetail(spot.id)}
+                  className="w-full flex items-center justify-between gap-2 text-xs text-[#D5E0DA] hover:text-[#E5A93B] transition-colors group cursor-pointer text-left"
                 >
                   <span className="truncate flex items-center gap-1.5 min-w-0">
                     <span className="font-mono text-[10px] text-[#7F968B] tabular-nums shrink-0">
@@ -423,11 +489,11 @@ export function HomepageCommandDeck({
                     </span>
                     <span className="truncate">{spot.name}</span>
                   </span>
-                  <ExternalLink
-                    className="h-3 w-3 shrink-0 text-[#668075] group-hover:text-[#E5A93B]"
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 shrink-0 text-[#668075] group-hover:text-[#E5A93B]"
                     aria-hidden="true"
                   />
-                </a>
+                </button>
               ))
             )}
           </div>
@@ -439,7 +505,7 @@ export function HomepageCommandDeck({
             onClick={() => onNavigate('visited')}
             className="font-medium text-[#9BB2A7] hover:text-[#F3F5F2] cursor-pointer"
           >
-            Visited Log
+            {t.commandDeck.visitedJournalBtn}
           </button>
           <button
             type="button"
@@ -447,7 +513,7 @@ export function HomepageCommandDeck({
             className="inline-flex items-center gap-1 font-semibold text-[#E5A93B] hover:text-[#F5C45E] cursor-pointer whitespace-nowrap"
           >
             <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Open Planner</span>
+            <span>{t.commandDeck.openPlannerBtn}</span>
           </button>
         </div>
       </div>

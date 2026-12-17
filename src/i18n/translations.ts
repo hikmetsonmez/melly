@@ -1,0 +1,1905 @@
+import type {
+  BaliRegion,
+  BaliSpot,
+  EmergencyCategory,
+  EmergencyContact,
+  SpotCategory,
+} from '../types/bali';
+import type { AppLanguage } from './types';
+
+export interface UiTranslationSchema {
+  brand: {
+    name: string;
+    pageTitle: string;
+    footerTagline: string;
+    syncedWithGoogle: string;
+    signInToSync: string;
+    emergency112: string;
+  };
+  nav: {
+    mainAria: string;
+    mobileAria: string;
+    explore: string;
+    translator: string;
+    itinerary: string;
+    myTrip: string;
+    visited: string;
+    emergency: string;
+    visitedSub: string;
+    emergencySub: string;
+    swipeHint: string;
+    signIn: string;
+    signingIn: string;
+    signingOut: string;
+    signOutPrefix: string;
+    accountFallback: string;
+  };
+  common: {
+    close: string;
+    cancel: string;
+    save: string;
+    saved: string;
+    all: string;
+    copy: string;
+    copied: string;
+    listen: string;
+    speaking: string;
+    map: string;
+    hoursShort: string;
+    hoursExplore: string;
+    retry: string;
+    syncing: string;
+    quotaBannerPre: string;
+    quotaBannerLink: string;
+    authPopupBlocked: string;
+    authNetworkError: string;
+    authGenericError: string;
+    syncQuotaError: string;
+    syncPermissionError: string;
+    syncGenericError: string;
+  };
+  hero: {
+    kicker: string;
+    headline: string;
+    subtitle: string;
+    ctaExplore: string;
+    ctaItinerary: string;
+    ctaEmergency: string;
+    statSpots: string;
+    statRegions: string;
+    statCategories: string;
+    imageAlt: string;
+    imageCaption: string;
+    addCustomSpot: string;
+  };
+  commandDeck: {
+    ariaLabel: string;
+    quickTranslatorTitle: string;
+    indonesian: string;
+    balinese: string;
+    quickPlaceholder: string;
+    quickInputAria: string;
+    translateBtn: string;
+    quickSamples: string[];
+    translatorFooterHint: string;
+    openFullTranslator: string;
+    currencyTitle: string;
+    idrLabel: string;
+    equivalentLabel: string;
+    targetCurrencyAria: string;
+    benchmarks: Array<{ idr: number; label: string }>;
+    periodMorning: string;
+    periodMidday: string;
+    periodGolden: string;
+    periodEvening: string;
+    periodFallback: string;
+    tripTitle: string;
+    visitedRatioSuffix: string;
+    regionsProgress: (visitedRegions: number, daysCount: number) => string;
+    day1Prefix: string;
+    noPlannedDay: string;
+    emptyStopsHint: string;
+    visitedJournalBtn: string;
+    openPlannerBtn: string;
+    translateError: string;
+  };
+  weather: {
+    title: string;
+    zonesAria: string;
+    refreshAria: string;
+    unavailableTitle: string;
+    feelsLike: string;
+    sunset: string;
+    waveHeight: string;
+    swellPeriod: string;
+    wind: string;
+    seaTempHumidity: string;
+    humidity: string;
+    rainNow: string;
+    sunrise: string;
+    cachedNoticePrefix: string;
+    defaultAdvisory: string;
+    exploreRegionSuffix: string;
+    secShort: string;
+    kmhShort: string;
+    fetchError: string;
+  };
+  surprise: {
+    kicker: string;
+    heading: string;
+    subtitle: (count: number) => string;
+    shuffleBtn: string;
+    prevAria: string;
+    nextAria: string;
+    dragHint: string;
+    moodAll: (count: number) => string;
+    moodTemples: string;
+    moodDining: string;
+    moodBeaches: string;
+    moodNature: string;
+    moodHidden: string;
+    physicalScale: string;
+    admissionTime: string;
+    openDetail: string;
+    addToItinerary: string;
+    addedToDay: (dayTitle: string) => string;
+    nextSpotBtn: string;
+    slideOf: (current: number, total: number) => string;
+  };
+  explore: {
+    filtersAria: string;
+    searchPlaceholder: string;
+    searchAria: string;
+    unvisitedOnly: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    resetFilters: string;
+    visitedCountSuffix: string;
+    transportLabel: string;
+    regionSpotlight: string;
+    visitedBadge: string;
+    markVisited: string;
+    markShort: string;
+    inspectSpot: string;
+    inspectShort: string;
+    modalTitle: string;
+    modalCloseAria: string;
+    fieldName: string;
+    fieldNamePlaceholder: string;
+    fieldRegion: string;
+    fieldCategory: string;
+    fieldAddress: string;
+    fieldAddressPlaceholder: string;
+    fieldHours: string;
+    fieldNote: string;
+    fieldNotePlaceholder: string;
+    submitSpot: string;
+    customShortFallback: (region: string) => string;
+    customDescFallback: (region: string) => string;
+    customBestTime: string;
+    customEtiquette: string;
+    customPhraseMeaning: (name: string) => string;
+  };
+  spotDetail: {
+    backToAll: string;
+    viewOnGoogleMaps: string;
+    markedVisited: string;
+    markVisited: string;
+    addToDayLabel: string;
+    dayPrefix: (n: number) => string;
+    addedToDay: (dayTitle: string) => string;
+    openingHours: string;
+    admissionBudget: string;
+    bestTime: string;
+    dressCode: string;
+    historyKicker: string;
+    historyHeading: string;
+    highlightsHeading: string;
+    etiquetteTitle: string;
+    usefulPhraseTitle: string;
+    listenIndonesian: string;
+    physicalKicker: string;
+    physicalHeading: string;
+    eraLabel: string;
+    physicalStructureLabel: string;
+    scaleElevationLabel: string;
+    architectureGeologyLabel: string;
+    accessDifficultyLabel: string;
+    coordinatesLabel: string;
+    nearbyDiningKicker: string;
+    nearbyDiningHeading: string;
+    nearbySpotsKicker: string;
+    nearbySpotsHeading: string;
+    mapKicker: string;
+    mapHeading: string;
+    mapSubtitle: string;
+    mapFallbackText: string;
+    openSpotPage: string;
+  };
+  studio: {
+    kickerPrefix: string;
+    heading: string;
+    subtitle: string;
+    tabTextVideo: string;
+    tabImageVideo: string;
+    tabMusic: string;
+    tabSvg: string;
+    scenePromptLabel: string;
+    aspectRatio: string;
+    landscape: string;
+    portrait: string;
+    generatingVideo: string;
+    generateVideoBtn: string;
+    downloadVideo: string;
+    videoWaiting: string;
+    videoPlaceholder: (name: string) => string;
+    uploadPhotoLabel: string;
+    chooseAnotherPhoto: string;
+    selectPhotoTitle: string;
+    selectPhotoHint: string;
+    motionPromptLabel: string;
+    animatingPhoto: string;
+    animatePhotoBtn: string;
+    downloadAnimation: string;
+    imgVideoWaiting: string;
+    imgVideoPlaceholder: string;
+    musicPromptLabel: string;
+    trackLength: string;
+    clip30s: string;
+    fullTrack: string;
+    composingMusic: string;
+    composeMusicBtn: string;
+    composedBadge: string;
+    soundtrackSuffix: string;
+    downloadBtn: string;
+    lyricsHeading: string;
+    musicWaiting: string;
+    musicPlaceholder: string;
+    svgPromptAria: string;
+    generatingLayers: string;
+    generatePostcardBtn: string;
+    layersSummary: (layers: number, texts: number) => string;
+    downloadSvgBtn: string;
+    svgWaiting: string;
+    svgPlaceholder: string;
+    layerManagerTitle: string;
+    layerManagerEmpty: string;
+    liveTextEditing: string;
+    invalidImageFormat: string;
+    imageTooLarge: string;
+    videoError: string;
+    imgVideoError: string;
+    musicError: string;
+    svgError: string;
+  };
+  translator: {
+    kicker: string;
+    heading: string;
+    subtitle: string;
+    toneLabel: string;
+    tonePolite: string;
+    toneCasual: string;
+    toneFormal: string;
+    liveMode: string;
+    swapAria: string;
+    sourceLabel: string;
+    targetLabel: string;
+    inputPlaceholder: string;
+    clearAria: string;
+    translateNow: string;
+    translating: string;
+    charsCount: (n: number) => string;
+    quickPromptsTitle: string;
+    quickPrompts: Array<{ label: string; text: string }>;
+    resultPlaceholder: string;
+    phoneticLabel: string;
+    literalLabel: string;
+    localAltLabel: string;
+    culturalTipLabel: string;
+    showLargeCard: string;
+    savePhrase: string;
+    savedPhrasesHeading: string;
+    savedPhrasesSubtitle: string;
+    noSavedTitle: string;
+    noSavedSubtitle: string;
+    deleteSavedAria: string;
+    largeCardAria: string;
+    closeLargeCardAria: string;
+    playPronunciation: string;
+    errorFallback: string;
+  };
+  itinerary: {
+    kicker: string;
+    heading: string;
+    subtitle: string;
+    addDayBtn: string;
+    poolTitle: string;
+    poolSubtitle: string;
+    poolSaved: string;
+    poolAll: string;
+    noSavedTitle: string;
+    noSavedSubtitle: string;
+    showAllSpotsBtn: string;
+    plannedTimes: (n: number) => string;
+    addToDayPlaceholder: string;
+    dayTitlePrefix: (n: number) => string;
+    newDayTitle: (n: number) => string;
+    emptyDaysTitle: string;
+    emptyDaysSubtitle: string;
+    createDay1Btn: string;
+    stopsCount: (n: number) => string;
+    routeOnMaps: string;
+    deleteDayAria: (n: number) => string;
+    dropHereActive: string;
+    dropHereIdle: string;
+    notePlaceholder: string;
+    moveUpAria: string;
+    moveDownAria: string;
+    removeStopAria: string;
+  };
+  visited: {
+    kicker: string;
+    heading: string;
+    subtitle: string;
+    tabVisited: string;
+    tabRemaining: string;
+    completedSpots: string;
+    exploredRegions: string;
+    islandProgress: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    browseRemainingBtn: string;
+    visitDateLabel: string;
+    ratingLabel: string;
+    personalNotesLabel: string;
+    notesPlaceholder: string;
+    removeVisit: string;
+    allVisitedTitle: string;
+    allVisitedSubtitle: string;
+    markVisited: string;
+  };
+  emergency: {
+    kicker: string;
+    heading: string;
+    subtitle: string;
+    call112Btn: string;
+    contactsHeading: string;
+    contactsSubtitle: string;
+    regionPrefix: string;
+    callBtn: string;
+    phrasebookHeading: string;
+    phrasebookSubtitle: string;
+    searchPlaceholder: string;
+    searchAria: string;
+    noPhraseMatch: string;
+    showAllPhrasesBtn: string;
+    urgentTag: string;
+    balineseLabel: string;
+    showCardBtn: string;
+    flashcardAria: string;
+    closeFlashcardAria: string;
+    playPronunciation: string;
+  };
+  chat: {
+    title: string;
+    subtitleDefault: string;
+    contextPrefix: string;
+    welcome: string;
+    resetDefault: string;
+    resetWithSpot: (name: string) => string;
+    responseModeLabel: string;
+    modes: Array<{ id: 'fast' | 'balanced' | 'deep' | 'reasoning'; label: string; hint: string }>;
+    typing: string;
+    quickQuestionsLabel: string;
+    defaultPrompts: string[];
+    spotPrompts: (spotName: string, regionLabel: string) => string[];
+    inputPlaceholder: string;
+    inputAria: string;
+    sendAria: string;
+    resetAria: string;
+    closeAria: string;
+    openAria: string;
+    closeLabel: string;
+    launcherLabel: string;
+    unreachableError: string;
+  };
+  errorBoundary: {
+    title: string;
+    subtitle: string;
+    reloadBtn: string;
+    fallbackError: string;
+  };
+}
+
+export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
+  en: {
+    brand: {
+      name: 'For Melly',
+      pageTitle: 'For Melly — Bali Travel Companion',
+      footerTagline: 'Bali, Indonesia Travel Guide',
+      syncedWithGoogle: 'Synced with your Google account',
+      signInToSync: 'Sign in with Google to sync across devices',
+      emergency112: 'Emergency 112',
+    },
+    nav: {
+      mainAria: 'Main navigation',
+      mobileAria: 'Mobile navigation',
+      explore: 'Explore',
+      translator: 'Translator',
+      itinerary: 'Itinerary',
+      myTrip: 'My Trip',
+      visited: 'Visited',
+      emergency: 'Emergency',
+      visitedSub: 'Journal & ratings',
+      emergencySub: 'Offline 112 & hospitals',
+      swipeHint: 'Slide or tap to switch',
+      signIn: 'Sign In',
+      signingIn: 'Signing in...',
+      signingOut: 'Signing out...',
+      signOutPrefix: 'Sign Out',
+      accountFallback: 'Account',
+    },
+    common: {
+      close: 'Close',
+      cancel: 'Cancel',
+      save: 'Save',
+      saved: 'Saved',
+      all: 'All',
+      copy: 'Copy',
+      copied: 'Copied',
+      listen: 'Listen',
+      speaking: 'Playing...',
+      map: 'Map',
+      hoursShort: 'h',
+      hoursExplore: 'h visit',
+      retry: 'Try Again',
+      syncing: 'Syncing your Bali travel data...',
+      quotaBannerPre: 'Google Maps API quota exceeded. To connect your own Google Cloud project, view the ',
+      quotaBannerLink: 'Google Maps AI Studio guide',
+      authPopupBlocked: 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.',
+      authNetworkError: 'Could not reach Google Sign-In. Please check your connection and try again.',
+      authGenericError: 'Could not sign in with Google.',
+      syncQuotaError: 'Daily free cloud quota reached. Local offline saving continues automatically; cloud quota resets daily.',
+      syncPermissionError: 'Could not verify cloud sync permissions. Please sign out and sign in again.',
+      syncGenericError: 'Could not sync with cloud storage.',
+    },
+    hero: {
+      kicker: 'For Melly · Curated Bali Travel Guide & Companion',
+      headline: 'Explore every corner of Bali, from Uluwatu cliffs to West Bali',
+      subtitle: 'Sacred temples, acclaimed restaurants, unspoiled beaches, jungle waterfalls, and hidden villages across 9 Bali regions—each with its own archival history, physical specs, live Google Map, and creative studio.',
+      ctaExplore: 'Explore Regions',
+      ctaItinerary: 'Build Day Itinerary',
+      ctaEmergency: 'Offline Emergency Guide',
+      statSpots: 'Bali Spots',
+      statRegions: 'Region Chapters',
+      statCategories: 'Curated Categories',
+      imageAlt: 'Carved Balinese stone temple pavilion illuminated by warm amber lanterns in misty twilight jungle',
+      imageCaption: 'Evening glow across the Island of the Gods',
+      addCustomSpot: 'Add Custom Spot',
+    },
+    commandDeck: {
+      ariaLabel: 'Bali travel command deck',
+      quickTranslatorTitle: 'Quick Bali Translator',
+      indonesian: 'Indonesian',
+      balinese: 'Balinese',
+      quickPlaceholder: 'e.g. How much is Uluwatu Temple entry?',
+      quickInputAria: 'Phrase to translate quickly',
+      translateBtn: 'Translate',
+      quickSamples: ['Not spicy please', 'Where is the surf beach?', 'Thank you very much'],
+      translatorFooterHint: 'Detailed translation & saved phrases',
+      openFullTranslator: 'Full Translator',
+      currencyTitle: 'IDR Converter & Bali Clock',
+      idrLabel: 'Indonesian Rupiah (IDR)',
+      equivalentLabel: 'Equivalent',
+      targetCurrencyAria: 'Target currency',
+      benchmarks: [
+        { idr: 50000, label: '50k · Warung meal' },
+        { idr: 150000, label: '150k · Day scooter' },
+        { idr: 650000, label: '650k · Private driver' },
+      ],
+      periodMorning: 'Golden morning hours · ideal for rice terraces & waterfalls',
+      periodMidday: 'Midday sun · ideal for beach clubs & shaded cafes',
+      periodGolden: 'Golden hour window · cliffside sunset around 18:15 WITA',
+      periodEvening: 'Island evening · time for local warungs & night markets',
+      periodFallback: 'Sunset window ~18:15 WITA',
+      tripTitle: 'Your Bali Journey',
+      visitedRatioSuffix: 'visited',
+      regionsProgress: (r, d) => `${r} of 9 regions explored · ${d} days planned`,
+      day1Prefix: 'Day 1 · ',
+      noPlannedDay: 'No itinerary day planned yet',
+      emptyStopsHint: 'Drag and drop saved spots into your daily schedule in the Itinerary Planner.',
+      visitedJournalBtn: 'Visited Journal',
+      openPlannerBtn: 'Open Planner',
+      translateError: 'Could not translate phrase.',
+    },
+    weather: {
+      title: 'Bali Weather & Surf',
+      zonesAria: 'Bali weather and surf regions',
+      refreshAria: 'Refresh weather and surf conditions',
+      unavailableTitle: 'Weather data temporarily unavailable',
+      feelsLike: 'Feels like',
+      sunset: 'Sunset',
+      waveHeight: 'Wave Height',
+      swellPeriod: 'Swell Period',
+      wind: 'Wind',
+      seaTempHumidity: 'Sea Temp / Humidity',
+      humidity: 'Humidity',
+      rainNow: 'Rain (Now)',
+      sunrise: 'Sunrise',
+      cachedNoticePrefix: 'Showing last fetched data',
+      defaultAdvisory: 'Live Bali weather and Indian Ocean swell data via Open-Meteo.',
+      exploreRegionSuffix: 'Explore',
+      secShort: 's',
+      kmhShort: 'km/h',
+      fetchError: 'Live Bali weather data is currently unavailable.',
+    },
+    surprise: {
+      kicker: 'Surprise Me · Interactive Bali Slide Deck',
+      heading: 'Swipe Through Bali & Discover Your Next Stop',
+      subtitle: (n) =>
+        `Slide manually across all ${n} destinations in 9 regions—or pick a category and shuffle to reveal archival history, physical specs, and live maps.`,
+      shuffleBtn: 'Surprise Me',
+      prevAria: 'Previous destination slide',
+      nextAria: 'Next destination slide',
+      dragHint: 'Swipe or drag horizontally to browse destinations',
+      moodAll: (n) => `All Destinations (${n})`,
+      moodTemples: 'Temples & Heritage',
+      moodDining: 'Restaurants & Warungs',
+      moodBeaches: 'Beaches & Surf',
+      moodNature: 'Waterfalls & Nature',
+      moodHidden: 'Hidden Gems',
+      physicalScale: 'Physical Scale & Setting',
+      admissionTime: 'Best Time & Admission',
+      openDetail: 'Open Destination Page',
+      addToItinerary: 'Add to Trip',
+      addedToDay: (d) => `Added to ${d}`,
+      nextSpotBtn: 'Next Destination →',
+      slideOf: (cur, tot) => `${cur} / ${tot}`,
+    },
+    explore: {
+      filtersAria: 'Region jump bar and destination filters',
+      searchPlaceholder: 'Search beaches, temples, restaurants...',
+      searchAria: 'Search Bali destinations',
+      unvisitedOnly: 'Unvisited Only',
+      emptyTitle: 'No Bali spots match these filters',
+      emptySubtitle: 'Clear your search query or category filter to view all 9 region chapters.',
+      resetFilters: 'Reset Filters',
+      visitedCountSuffix: 'visited',
+      transportLabel: 'Getting Around:',
+      regionSpotlight: 'Region Spotlight',
+      visitedBadge: 'Visited',
+      markVisited: 'Mark Visited',
+      markShort: 'Visit',
+      inspectSpot: 'View Details',
+      inspectShort: 'Details',
+      modalTitle: 'Add Custom Bali Spot',
+      modalCloseAria: 'Close modal',
+      fieldName: 'Spot Name',
+      fieldNamePlaceholder: 'e.g. Mana Uluwatu or Seniman Coffee Studio',
+      fieldRegion: 'Region',
+      fieldCategory: 'Category',
+      fieldAddress: 'Neighborhood / Street for Google Maps (optional)',
+      fieldAddressPlaceholder: 'e.g. Jl. Pantai Suluban, Pecatu',
+      fieldHours: 'Est. Hours',
+      fieldNote: 'Short Note',
+      fieldNotePlaceholder: 'Why you want to visit or what to order...',
+      submitSpot: 'Save Spot',
+      customShortFallback: (r) => `Personally saved spot in ${r}, Bali.`,
+      customDescFallback: (r) => `Added to your ${r} list. Open its dedicated page for live Google Maps navigation.`,
+      customBestTime: 'Flexible',
+      customEtiquette: 'Check local opening hours and dress respectfully when visiting temples.',
+      customPhraseMeaning: (name) => `Please take me to ${name}.`,
+    },
+    spotDetail: {
+      backToAll: 'Back to All Bali Destinations',
+      viewOnGoogleMaps: 'View on Google Maps',
+      markedVisited: 'Visited',
+      markVisited: 'Mark Visited',
+      addToDayLabel: 'Add to itinerary:',
+      dayPrefix: (n) => `Day ${n}`,
+      addedToDay: (d) => `Added to ${d}`,
+      openingHours: 'Opening Hours',
+      admissionBudget: 'Admission / Est. Budget',
+      bestTime: 'Best Time to Visit',
+      dressCode: 'Dress Code & Prep',
+      historyKicker: 'History & Cultural Context',
+      historyHeading: 'Story & Significance',
+      highlightsHeading: 'Key Highlights',
+      etiquetteTitle: 'Local Etiquette & Field Tip',
+      usefulPhraseTitle: 'Useful Local Phrase',
+      listenIndonesian: 'Listen to Indonesian Pronunciation',
+      physicalKicker: 'Physical & Architectural Profile',
+      physicalHeading: 'Geographic & Technical Facts',
+      eraLabel: 'Era / Established',
+      physicalStructureLabel: 'Physical Setting',
+      scaleElevationLabel: 'Scale & Elevation',
+      architectureGeologyLabel: 'Architecture & Geology',
+      accessDifficultyLabel: 'Access Difficulty',
+      coordinatesLabel: 'Coordinates',
+      nearbyDiningKicker: 'Nearby Restaurants & Warungs',
+      nearbyDiningHeading: 'Where to Eat Nearby',
+      nearbySpotsKicker: 'Distance-Sorted Nearby Stops',
+      nearbySpotsHeading: 'Other Bali Stops Nearby',
+      mapKicker: 'Live Location & Surrounding Map',
+      mapHeading: 'Location & Nearby Pins on the Map',
+      mapSubtitle: 'Amber pin marks this destination; emerald pins mark the closest restaurants, temples, and stops.',
+      mapFallbackText: 'Interactive map could not load right now. Use the button below to open this spot directly in Google Maps.',
+      openSpotPage: 'Open Destination Page',
+    },
+    studio: {
+      kickerPrefix: 'Creative Bali Studio',
+      heading: 'Generate Video, Music & Layered Postcards for This Spot',
+      subtitle: 'Preview the atmosphere with an 8-second cinematic clip, animate your own travel photo, compose Balinese soundscapes, or customize a layered SVG postcard.',
+      tabTextVideo: 'Text to Video',
+      tabImageVideo: 'Photo to Video',
+      tabMusic: 'Custom Soundtrack',
+      tabSvg: 'Layered Postcard',
+      scenePromptLabel: 'Scene Description',
+      aspectRatio: 'Aspect Ratio',
+      landscape: '16:9 Landscape',
+      portrait: '9:16 Portrait',
+      generatingVideo: 'Generating 8s Cinematic Video...',
+      generateVideoBtn: 'Generate Video from Text',
+      downloadVideo: 'Download Video (.mp4)',
+      videoWaiting: 'Rendering scene frames (typically takes 20–60 seconds)...',
+      videoPlaceholder: (name) => `Your cinematic preview video for ${name} will play here.`,
+      uploadPhotoLabel: 'Upload Photo to Animate',
+      chooseAnotherPhoto: 'Choose Another Photo',
+      selectPhotoTitle: 'Select a photo from your device',
+      selectPhotoHint: 'JPEG, PNG, or WebP · Max 8 MB',
+      motionPromptLabel: 'Motion & Camera Direction',
+      animatingPhoto: 'Animating Your Photo...',
+      animatePhotoBtn: 'Turn Photo into Video',
+      downloadAnimation: 'Download Animation (.mp4)',
+      imgVideoWaiting: 'Bringing your uploaded photo to life...',
+      imgVideoPlaceholder: 'Upload your own travel photo and transform it into an 8-second moving memory.',
+      musicPromptLabel: 'Musical Style & Atmosphere',
+      trackLength: 'Track Length',
+      clip30s: '30s Clip',
+      fullTrack: 'Full Track',
+      composingMusic: 'Composing Bali Soundtrack...',
+      composeMusicBtn: 'Compose Spot Soundtrack',
+      composedBadge: 'Composed',
+      soundtrackSuffix: 'Atmosphere Soundtrack',
+      downloadBtn: 'Download',
+      lyricsHeading: 'Generated Notes / Lyrics',
+      musicWaiting: 'Lyria audio engine is composing your custom soundtrack...',
+      musicPlaceholder: 'Compose bespoke gamelan, bamboo suling flute, and tropical ambient music for this destination.',
+      svgPromptAria: 'Layered postcard design prompt',
+      generatingLayers: 'Generating Layers...',
+      generatePostcardBtn: 'Generate Layered Postcard',
+      layersSummary: (l, t) => `${l} editable layers · ${t} text fields`,
+      downloadSvgBtn: 'Download Edited .SVG',
+      svgWaiting: 'Separating vector layers...',
+      svgPlaceholder: 'Once generated, toggle layers on/off, reorder depth, tint colors, and edit postcard text live.',
+      layerManagerTitle: 'Layer Manager (Show/Hide, Reorder, Tint)',
+      layerManagerEmpty: 'Generate a layered postcard above first.',
+      liveTextEditing: 'Live Text Editing',
+      invalidImageFormat: 'Please select a JPEG, PNG, or WebP image.',
+      imageTooLarge: 'Photo size must be 8 MB or smaller.',
+      videoError: 'Video generation failed.',
+      imgVideoError: 'Photo animation failed.',
+      musicError: 'Music generation failed.',
+      svgError: 'Layered postcard generation failed.',
+    },
+    translator: {
+      kicker: 'Text Translation & Audio Pronunciation · Indonesian & Balinese',
+      heading: 'Bali Travel Translator',
+      subtitle: 'Translate natural phrases into Bahasa Indonesia and Basa Bali with syllable phonetics, cultural etiquette tips, and clear audio playback.',
+      toneLabel: 'Tone',
+      tonePolite: 'Polite',
+      toneCasual: 'Casual',
+      toneFormal: 'Formal',
+      liveMode: 'Auto-translate',
+      swapAria: 'Swap languages',
+      sourceLabel: 'From',
+      targetLabel: 'To',
+      inputPlaceholder: 'Type a phrase for your driver, warung, temple visit, or market...',
+      clearAria: 'Clear text',
+      translateNow: 'Translate',
+      translating: 'Translating...',
+      charsCount: (n) => `${n} / 1,500`,
+      quickPromptsTitle: 'Quick Bali Scenarios',
+      quickPrompts: [
+        {
+          label: 'Warung order',
+          text: 'Excuse me, may I have Nasi Campur with no peanuts and a fresh young coconut?',
+        },
+        {
+          label: 'Driver stop',
+          text: 'Hello, on the way back to Ubud could we stop at a local coffee garden?',
+        },
+        {
+          label: 'Temple etiquette',
+          text: 'Good morning! Is it respectful to take photos from outside this courtyard?',
+        },
+        {
+          label: 'Market bargaining',
+          text: 'This handwoven sarong is lovely. What is your best price if I take two?',
+        },
+      ],
+      resultPlaceholder: 'Type or choose a quick scenario on the left to see the Indonesian/Balinese translation, phonetic syllables, and cultural tip.',
+      phoneticLabel: 'Pronunciation',
+      literalLabel: 'Literal meaning',
+      localAltLabel: 'Local Balinese / Indonesian equivalent',
+      culturalTipLabel: 'Bali cultural tip',
+      showLargeCard: 'Show Large Card',
+      savePhrase: 'Save Phrase',
+      savedPhrasesHeading: 'Saved Travel Phrases',
+      savedPhrasesSubtitle: 'Stored on your device and synced when signed in with Google.',
+      noSavedTitle: 'No saved phrases yet',
+      noSavedSubtitle: 'Translate a phrase above and tap “Save Phrase” to keep it handy.',
+      deleteSavedAria: 'Delete saved phrase',
+      largeCardAria: 'Fullscreen translation card',
+      closeLargeCardAria: 'Close fullscreen card',
+      playPronunciation: 'Play Pronunciation',
+      errorFallback: 'Could not complete translation right now.',
+    },
+    itinerary: {
+      kicker: 'Drag-and-Drop Trip Studio · Multi-Stop Google Maps Routes',
+      heading: 'Daily Itinerary Planner',
+      subtitle: 'Drag your saved Bali destinations into each day, adjust times and notes, or launch the entire day’s multi-stop route in Google Maps.',
+      addDayBtn: 'Add Day',
+      poolTitle: 'Spot Pool',
+      poolSubtitle: 'Drag any destination onto a day',
+      poolSaved: 'Saved',
+      poolAll: 'All',
+      noSavedTitle: 'No saved spots yet',
+      noSavedSubtitle: 'Switch to “All” above or bookmark destinations from Explore.',
+      showAllSpotsBtn: 'Show All Bali Spots',
+      plannedTimes: (n) => `Planned ×${n}`,
+      addToDayPlaceholder: '+ Add to day...',
+      dayTitlePrefix: (n) => `Day ${n}`,
+      newDayTitle: (n) => `Bali Day ${n}`,
+      emptyDaysTitle: 'Start crafting your Bali route',
+      emptyDaysSubtitle: 'Create your first travel day and drag spots from the left pool into your schedule.',
+      createDay1Btn: 'Create Day 1',
+      stopsCount: (n) => `${n} ${n === 1 ? 'stop' : 'stops'}`,
+      routeOnMaps: 'Day Route on Maps',
+      deleteDayAria: (n) => `Delete day ${n}`,
+      dropHereActive: 'Release to add this Bali spot here',
+      dropHereIdle: 'Drag spots from the left panel here to plan this day',
+      notePlaceholder: 'Add timing tip, driver pickup note, or coffee stop...',
+      moveUpAria: 'Move stop up',
+      moveDownAria: 'Move stop down',
+      removeStopAria: 'Remove stop from day',
+    },
+    visited: {
+      kicker: 'Island Travel Journal · Dates, Ratings & Notes',
+      heading: 'Visited Places',
+      subtitle: 'Keep a permanent travel log of the temples, cliffs, beaches, and highlands you have explored across Bali.',
+      tabVisited: 'Visited',
+      tabRemaining: 'To Visit',
+      completedSpots: 'Completed Spots',
+      exploredRegions: 'Regions Explored',
+      islandProgress: 'Island Progress',
+      emptyTitle: 'No places marked as visited yet',
+      emptySubtitle: 'Check off temples, beaches, and waterfalls as you go to record dates, star ratings, and personal memories.',
+      browseRemainingBtn: 'Browse Unvisited Spots',
+      visitDateLabel: 'Visit date',
+      ratingLabel: 'Rating',
+      personalNotesLabel: 'Personal travel notes',
+      notesPlaceholder: 'Record highlights, favorite nearby warungs, or tips for next time...',
+      removeVisit: 'Remove Visit',
+      allVisitedTitle: 'You have visited every spot on your Bali list',
+      allVisitedSubtitle: 'Add custom spots from the Explore tab to keep tracking new discoveries.',
+      markVisited: 'Mark Visited',
+    },
+    emergency: {
+      kicker: '100% Offline Ready · No Internet Required',
+      heading: 'Bali Emergency Numbers & Offline Phrasebook',
+      subtitle: 'Verified Indonesian emergency lines, 24/7 international hospitals across Bali, and essential medical and safety phrases stored offline on your device.',
+      call112Btn: 'Call 112 (Indonesia Emergency)',
+      contactsHeading: 'Emergency Numbers & 24/7 Hospitals',
+      contactsSubtitle: 'Tap any number to dial directly or open hospital directions in Google Maps.',
+      regionPrefix: 'Area:',
+      callBtn: 'Call',
+      phrasebookHeading: 'Offline Medical & Essential Indonesian Phrases',
+      phrasebookSubtitle: 'Tap “Show Card” to display large high-contrast Indonesian text to a doctor, pharmacist, driver, or officer.',
+      searchPlaceholder: 'Search symptoms, allergies, pharmacy, police, or Indonesian...',
+      searchAria: 'Search offline emergency phrases',
+      noPhraseMatch: 'No matching offline phrases found',
+      showAllPhrasesBtn: 'Show All Phrases',
+      urgentTag: 'Urgent',
+      balineseLabel: 'Balinese:',
+      showCardBtn: 'Show Card',
+      flashcardAria: 'Emergency phrase flashcard',
+      closeFlashcardAria: 'Close flashcard',
+      playPronunciation: 'Play Pronunciation',
+    },
+    chat: {
+      title: 'Local Bali Expert',
+      subtitleDefault: 'Routes, restaurants, temples & hidden spots',
+      contextPrefix: 'Viewing:',
+      welcome: 'Om Swastiastu! I am your Local Bali Expert guide. Ask me anything about 9-region itineraries, acclaimed restaurants, temple etiquette, hidden waterfalls, or IDR budgets.',
+      resetDefault: 'New conversation started. Ready to help with your Bali itinerary, restaurant picks, or hidden spots!',
+      resetWithSpot: (name) => `New conversation started. Ask me anything about "${name}" or anywhere else in Bali.`,
+      responseModeLabel: 'Response Mode',
+      modes: [
+        { id: 'fast', label: 'Fast', hint: 'Quick concise reply' },
+        { id: 'balanced', label: 'Balanced', hint: 'Everyday guide' },
+        { id: 'deep', label: 'Deep', hint: 'Detailed routes & culture' },
+        { id: 'reasoning', label: 'Analysis', hint: 'Multi-day planning' },
+      ],
+      typing: 'Bali guide is typing...',
+      quickQuestionsLabel: 'Quick Questions',
+      defaultPrompts: [
+        'Suggest a balanced 3-day itinerary for Ubud and East Bali',
+        'What are 4 must-visit restaurants in Seminyak and Canggu?',
+        'What temple etiquette rules should I know before visiting?',
+      ],
+      spotPrompts: (spotName, regionLabel) => [
+        `What is the best time to visit ${spotName} and how should I get there?`,
+        `Can you recommend 2 great restaurants or warungs near ${spotName}?`,
+        `Build an ideal 1-day route around ${regionLabel}.`,
+      ],
+      inputPlaceholder: 'Ask anything about Bali...',
+      inputAria: 'Message the Bali guide',
+      sendAria: 'Send message',
+      resetAria: 'Reset chat',
+      closeAria: 'Close Bali guide chat',
+      openAria: 'Open Local Bali Expert chat guide',
+      closeLabel: 'Close Guide',
+      launcherLabel: 'Bali Guide',
+      unreachableError: 'Could not reach the Bali guide right now.',
+    },
+    errorBoundary: {
+      title: 'Something went wrong',
+      subtitle: 'An unexpected error occurred while loading your Bali travel data. Reload the app to continue.',
+      reloadBtn: 'Reload For Melly',
+      fallbackError: 'An unexpected error occurred.',
+    },
+  },
+
+  de: {
+    brand: {
+      name: 'For Melly',
+      pageTitle: 'For Melly — Bali Reiseführer',
+      footerTagline: 'Bali, Indonesien Reiseführer',
+      syncedWithGoogle: 'Mit deinem Google-Konto synchronisiert',
+      signInToSync: 'Mit Google anmelden für Geräte-Sync',
+      emergency112: 'Notruf 112',
+    },
+    nav: {
+      mainAria: 'Hauptnavigation',
+      mobileAria: 'Mobile Navigation',
+      explore: 'Entdecken',
+      translator: 'Übersetzer',
+      itinerary: 'Reiseplan',
+      myTrip: 'Meine Reise',
+      visited: 'Besucht',
+      emergency: 'Notfall',
+      visitedSub: 'Tagebuch & Bewertungen',
+      emergencySub: 'Offline 112 & Kliniken',
+      swipeHint: 'Wischen oder tippen',
+      signIn: 'Anmelden',
+      signingIn: 'Anmeldung...',
+      signingOut: 'Abmeldung...',
+      signOutPrefix: 'Abmelden',
+      accountFallback: 'Konto',
+    },
+    common: {
+      close: 'Schließen',
+      cancel: 'Abbrechen',
+      save: 'Merken',
+      saved: 'Gemerkt',
+      all: 'Alle',
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      listen: 'Anhören',
+      speaking: 'Wird gespielt...',
+      map: 'Karte',
+      hoursShort: 'Std.',
+      hoursExplore: 'Std. Besuch',
+      retry: 'Erneut versuchen',
+      syncing: 'Deine Bali-Reisedaten werden synchronisiert...',
+      quotaBannerPre: 'Google Maps API-Kontingent erreicht. Um dein eigenes Google Cloud-Projekt zu verbinden, sieh dir den ',
+      quotaBannerLink: 'Google Maps AI Studio Leitfaden an',
+      authPopupBlocked: 'Dein Browser hat das Google-Anmeldefenster blockiert. Bitte erlaube Pop-ups für diese Seite.',
+      authNetworkError: 'Google-Anmeldung nicht erreichbar. Bitte prüfe deine Internetverbindung.',
+      authGenericError: 'Anmeldung mit Google fehlgeschlagen.',
+      syncQuotaError: 'Tägliches kostenloses Cloud-Kontingent erreicht. Lokales Speichern läuft offline weiter.',
+      syncPermissionError: 'Cloud-Synchronisierungsrechte konnten nicht geprüft werden. Bitte erneut anmelden.',
+      syncGenericError: 'Synchronisierung mit der Cloud fehlgeschlagen.',
+    },
+    hero: {
+      kicker: 'For Melly · Kuratierter Bali-Reiseführer & Begleiter',
+      headline: 'Entdecke ganz Bali – von Uluwatus Klippen bis West-Bali',
+      subtitle: 'Heilige Tempel, Spitzenrestaurants, unberührte Strände, Dschungel-Wasserfälle und versteckte Dörfer in 9 Regionen – jeder Ort mit Geschichte, Fakten, Live-Google-Karte und Kreativstudio.',
+      ctaExplore: 'Regionen entdecken',
+      ctaItinerary: 'Tagesroute planen',
+      ctaEmergency: 'Offline-Notfallhilfe',
+      statSpots: 'Bali-Orte',
+      statRegions: 'Regionskapitel',
+      statCategories: 'Kategorien',
+      imageAlt: 'Geschnitzter balinesischer Tempelpavillon beleuchtet von warmen Laternen im nebligen Abenddschungel',
+      imageCaption: 'Abendlicht über der Insel der Götter',
+      addCustomSpot: 'Eigenen Ort hinzufügen',
+    },
+    commandDeck: {
+      ariaLabel: 'Bali Reise-Steuerzentrale',
+      quickTranslatorTitle: 'Schnell-Übersetzer Bali',
+      indonesian: 'Indonesisch',
+      balinese: 'Balinesisch',
+      quickPlaceholder: 'z. B. Wie hoch ist der Eintritt am Uluwatu-Tempel?',
+      quickInputAria: 'Satz zum schnellen Übersetzen',
+      translateBtn: 'Übersetzen',
+      quickSamples: ['Bitte nicht scharf', 'Wo ist der Surfstrand?', 'Vielen Dank'],
+      translatorFooterHint: 'Ausführlicher Übersetzer & gespeicherte Sätze',
+      openFullTranslator: 'Zum Übersetzer',
+      currencyTitle: 'IDR-Rechner & Bali-Uhrzeit',
+      idrLabel: 'Indonesische Rupiah (IDR)',
+      equivalentLabel: 'Gegenwert',
+      targetCurrencyAria: 'Zielwährung',
+      benchmarks: [
+        { idr: 50000, label: '50k · Warung-Essen' },
+        { idr: 150000, label: '150k · Roller/Tag' },
+        { idr: 650000, label: '650k · Privatfahrer' },
+      ],
+      periodMorning: 'Goldener Morgen · ideal für Reisterrassen & Wasserfälle',
+      periodMidday: 'Mittagssonne · perfekt für Beach Clubs & schattige Cafés',
+      periodGolden: 'Goldene Stunde · Sonnenuntergang an den Klippen ca. 18:15 WITA',
+      periodEvening: 'Inselabend · Zeit für lokale Warungs & Nachtmärkte',
+      periodFallback: 'Sonnenuntergang ~18:15 WITA',
+      tripTitle: 'Deine Bali-Reise',
+      visitedRatioSuffix: 'besucht',
+      regionsProgress: (r, d) => `${r} von 9 Regionen entdeckt · ${d} Tage geplant`,
+      day1Prefix: 'Tag 1 · ',
+      noPlannedDay: 'Noch kein Reisetag geplant',
+      emptyStopsHint: 'Ziehe gespeicherte Orte im Reiseplaner per Drag & Drop in deinen Tagesablauf.',
+      visitedJournalBtn: 'Besucht-Tagebuch',
+      openPlannerBtn: 'Planer öffnen',
+      translateError: 'Übersetzung fehlgeschlagen.',
+    },
+    weather: {
+      title: 'Bali Wetter & Surf',
+      zonesAria: 'Bali Wetter- und Surfregionen',
+      refreshAria: 'Wetter- und Surfdaten aktualisieren',
+      unavailableTitle: 'Wetterdaten vorübergehend nicht verfügbar',
+      feelsLike: 'Gefühlt',
+      sunset: 'Sonnenuntergang',
+      waveHeight: 'Wellenhöhe',
+      swellPeriod: 'Swell-Periode',
+      wind: 'Wind',
+      seaTempHumidity: 'Meer / Luftfeuchte',
+      humidity: 'Luftfeuchte',
+      rainNow: 'Regen (jetzt)',
+      sunrise: 'Sonnenaufgang',
+      cachedNoticePrefix: 'Zuletzt geladene Daten',
+      defaultAdvisory: 'Live-Wetter und Indischer-Ozean-Swell von Open-Meteo.',
+      exploreRegionSuffix: 'Entdecken',
+      secShort: 's',
+      kmhShort: 'km/h',
+      fetchError: 'Live-Wetterdaten für Bali sind derzeit nicht erreichbar.',
+    },
+    surprise: {
+      kicker: 'Überrasch mich · Interaktiver Bali-Slider',
+      heading: 'Wische durch Bali & entdecke deinen nächsten Stopp',
+      subtitle: (n) =>
+        `Wische manuell durch alle ${n} Orte in 9 Regionen – oder wähle eine Kategorie und lass dich überraschen.`,
+      shuffleBtn: 'Überrasch mich',
+      prevAria: 'Vorheriger Ort',
+      nextAria: 'Nächster Ort',
+      dragHint: 'Horizontal wischen oder ziehen für den nächsten Ort',
+      moodAll: (n) => `Alle Orte (${n})`,
+      moodTemples: 'Tempel & Geschichte',
+      moodDining: 'Restaurants & Warungs',
+      moodBeaches: 'Strände & Surf',
+      moodNature: 'Wasserfälle & Natur',
+      moodHidden: 'Geheimtipps',
+      physicalScale: 'Dimensionen & Lage',
+      admissionTime: 'Beste Zeit & Eintritt',
+      openDetail: 'Ortsseite öffnen',
+      addToItinerary: 'Zur Route',
+      addedToDay: (d) => `Zu ${d} hinzugefügt`,
+      nextSpotBtn: 'Nächster Ort →',
+      slideOf: (cur, tot) => `${cur} / ${tot}`,
+    },
+    explore: {
+      filtersAria: 'Regionsnavigation und Filter',
+      searchPlaceholder: 'Strände, Tempel, Restaurants suchen...',
+      searchAria: 'Bali-Orte durchsuchen',
+      unvisitedOnly: 'Nur Unbesuchte',
+      emptyTitle: 'Keine Bali-Orte für diese Filter gefunden',
+      emptySubtitle: 'Setze Suche oder Kategorie zurück, um alle 9 Regionen zu sehen.',
+      resetFilters: 'Filter zurücksetzen',
+      visitedCountSuffix: 'besucht',
+      transportLabel: 'Anreise:',
+      regionSpotlight: 'Regions-Highlight',
+      visitedBadge: 'Besucht',
+      markVisited: 'Als besucht markieren',
+      markShort: 'Besucht',
+      inspectSpot: 'Details ansehen',
+      inspectShort: 'Details',
+      modalTitle: 'Eigenen Bali-Ort hinzufügen',
+      modalCloseAria: 'Fenster schließen',
+      fieldName: 'Ortsname',
+      fieldNamePlaceholder: 'z. B. Mana Uluwatu oder Seniman Coffee Studio',
+      fieldRegion: 'Region',
+      fieldCategory: 'Kategorie',
+      fieldAddress: 'Viertel / Straße für Google Maps (optional)',
+      fieldAddressPlaceholder: 'z. B. Jl. Pantai Suluban, Pecatu',
+      fieldHours: 'Ca. Stunden',
+      fieldNote: 'Kurze Notiz',
+      fieldNotePlaceholder: 'Warum du hinmöchtest oder was du bestellen willst...',
+      submitSpot: 'Ort speichern',
+      customShortFallback: (r) => `Persönlich gespeicherter Ort in ${r}, Bali.`,
+      customDescFallback: (r) => `Zu deiner ${r}-Liste hinzugefügt. Öffne die Ortsseite für Google Maps.`,
+      customBestTime: 'Flexibel',
+      customEtiquette: 'Öffnungszeiten vorab prüfen und Tempel respektvoll gekleidet besuchen.',
+      customPhraseMeaning: (name) => `Bitte bringen Sie mich nach ${name}.`,
+    },
+    spotDetail: {
+      backToAll: 'Zurück zu allen Bali-Orten',
+      viewOnGoogleMaps: 'In Google Maps ansehen',
+      markedVisited: 'Besucht',
+      markVisited: 'Als besucht markieren',
+      addToDayLabel: 'Zur Route hinzufügen:',
+      dayPrefix: (n) => `Tag ${n}`,
+      addedToDay: (d) => `Zu ${d} hinzugefügt`,
+      openingHours: 'Öffnungszeiten',
+      admissionBudget: 'Eintritt / Ca. Budget',
+      bestTime: 'Beste Besuchszeit',
+      dressCode: 'Kleidung & Hinweise',
+      historyKicker: 'Geschichte & Kultur',
+      historyHeading: 'Geschichte & Bedeutung',
+      highlightsHeading: 'Besondere Highlights',
+      etiquetteTitle: 'Lokale Etikette & Praxistipp',
+      usefulPhraseTitle: 'Nützlicher Satz vor Ort',
+      listenIndonesian: 'Indonesische Aussprache anhören',
+      physicalKicker: 'Physisches & Architektonisches Profil',
+      physicalHeading: 'Geografische & Technische Fakten',
+      eraLabel: 'Epoche / Erbaut',
+      physicalStructureLabel: 'Physische Beschaffenheit',
+      scaleElevationLabel: 'Ausmaß & Höhenlage',
+      architectureGeologyLabel: 'Architektur & Geologie',
+      accessDifficultyLabel: 'Zugangsschwierigkeit',
+      coordinatesLabel: 'Koordinaten',
+      nearbyDiningKicker: 'Restaurants & Warungs in der Nähe',
+      nearbyDiningHeading: 'Essen in der Umgebung',
+      nearbySpotsKicker: 'Nach Entfernung sortiert',
+      nearbySpotsHeading: 'Weitere Bali-Stopps in der Nähe',
+      mapKicker: 'Live-Standort & Umgebungskarte',
+      mapHeading: 'Standort & nahegelegene Punkte auf der Karte',
+      mapSubtitle: 'Der bernsteinfarbene Pin zeigt diesen Ort; smaragdgrüne Pins markieren nahe Restaurants, Tempel und Stopps.',
+      mapFallbackText: 'Die interaktive Karte konnte gerade nicht geladen werden. Öffne den Standort direkt in Google Maps.',
+      openSpotPage: 'Ortsseite öffnen',
+    },
+    studio: {
+      kickerPrefix: 'Kreatives Bali-Studio',
+      heading: 'Video, Musik & Ebenen-Postkarte für diesen Ort erstellen',
+      subtitle: 'Erstelle einen 8-Sekunden-Clip, animiere dein eigenes Reisefoto, komponiere balinesische Klänge oder gestalte eine bearbeitbare SVG-Postkarte.',
+      tabTextVideo: 'Text zu Video',
+      tabImageVideo: 'Foto zu Video',
+      tabMusic: 'Orts-Soundtrack',
+      tabSvg: 'Ebenen-Postkarte',
+      scenePromptLabel: 'Szenenbeschreibung',
+      aspectRatio: 'Seitenverhältnis',
+      landscape: '16:9 Querformat',
+      portrait: '9:16 Hochformat',
+      generatingVideo: '8s Video wird erstellt...',
+      generateVideoBtn: 'Video aus Text erstellen',
+      downloadVideo: 'Video herunterladen (.mp4)',
+      videoWaiting: 'Szenenbilder werden gerendert (ca. 20–60 Sekunden)...',
+      videoPlaceholder: (name) => `Dein Vorschauvideo für ${name} wird hier abgespielt.`,
+      uploadPhotoLabel: 'Foto zum Animieren hochladen',
+      chooseAnotherPhoto: 'Anderes Foto wählen',
+      selectPhotoTitle: 'Foto vom Gerät auswählen',
+      selectPhotoHint: 'JPEG, PNG oder WebP · Max. 8 MB',
+      motionPromptLabel: 'Bewegungs- & Kameraanweisung',
+      animatingPhoto: 'Foto wird animiert...',
+      animatePhotoBtn: 'Foto in Video verwandeln',
+      downloadAnimation: 'Animation herunterladen (.mp4)',
+      imgVideoWaiting: 'Dein Foto wird in Bewegung versetzt...',
+      imgVideoPlaceholder: 'Lade dein eigenes Reisefoto hoch und verwandle es in einen 8-Sekunden-Film.',
+      musicPromptLabel: 'Musikstil & Stimmung',
+      trackLength: 'Länge',
+      clip30s: '30s Clip',
+      fullTrack: 'Voller Track',
+      composingMusic: 'Bali-Musik wird komponiert...',
+      composeMusicBtn: 'Soundtrack komponieren',
+      composedBadge: 'Komponiert',
+      soundtrackSuffix: 'Atmosphären-Soundtrack',
+      downloadBtn: 'Herunterladen',
+      lyricsHeading: 'Notizen / Struktur',
+      musicWaiting: 'Lyria komponiert deinen individuellen Soundtrack...',
+      musicPlaceholder: 'Komponiere Gamelan-, Bambusflöten- und tropische Klänge passend zu diesem Ort.',
+      svgPromptAria: 'Beschreibung der Ebenen-Postkarte',
+      generatingLayers: 'Ebenen werden erstellt...',
+      generatePostcardBtn: 'Ebenen-Postkarte erstellen',
+      layersSummary: (l, t) => `${l} bearbeitbare Ebenen · ${t} Textfelder`,
+      downloadSvgBtn: 'Bearbeitete .SVG laden',
+      svgWaiting: 'Vektorebenen werden aufgebaut...',
+      svgPlaceholder: 'Nach dem Erstellen kannst du Ebenen ein-/ausblenden, sortieren, einfärben und Texte live ändern.',
+      layerManagerTitle: 'Ebenen-Manager (An/Aus, Reihenfolge, Farbe)',
+      layerManagerEmpty: 'Erstelle zuerst oben eine Ebenen-Postkarte.',
+      liveTextEditing: 'Live-Textbearbeitung',
+      invalidImageFormat: 'Bitte wähle ein JPEG-, PNG- oder WebP-Bild.',
+      imageTooLarge: 'Das Bild darf maximal 8 MB groß sein.',
+      videoError: 'Videoerstellung fehlgeschlagen.',
+      imgVideoError: 'Fotoanimation fehlgeschlagen.',
+      musicError: 'Musikerstellung fehlgeschlagen.',
+      svgError: 'Postkartenerstellung fehlgeschlagen.',
+    },
+    translator: {
+      kicker: 'Textübersetzung & Aussprache-Audio · Indonesisch & Balinesisch',
+      heading: 'Bali Reise-Übersetzer',
+      subtitle: 'Übersetze natürliche Sätze ins Indonesische und Balinesische – mit Silben-Aussprache, Kultur-Tipps und klarer Sprachausgabe.',
+      toneLabel: 'Tonfall',
+      tonePolite: 'Höflich',
+      toneCasual: 'Locker',
+      toneFormal: 'Formell',
+      liveMode: 'Live-Übersetzung',
+      swapAria: 'Sprachen tauschen',
+      sourceLabel: 'Ausgangssprache',
+      targetLabel: 'Zielsprache',
+      inputPlaceholder: 'Schreibe einen Satz für Fahrer, Warung, Tempelbesuch oder Markt...',
+      clearAria: 'Text löschen',
+      translateNow: 'Übersetzen',
+      translating: 'Übersetzt...',
+      charsCount: (n) => `${n} / 1.500`,
+      quickPromptsTitle: 'Schnelle Bali-Situationen',
+      quickPrompts: [
+        {
+          label: 'Warung-Bestellung',
+          text: 'Entschuldigung, kann ich Nasi Campur ohne Erdnüsse und eine frische Kokosnuss bekommen?',
+        },
+        {
+          label: 'Stopp mit Fahrer',
+          text: 'Hallo, können wir auf dem Rückweg nach Ubud kurz an einem Kaffeegarten anhalten?',
+        },
+        {
+          label: 'Tempel-Etikette',
+          text: 'Guten Morgen! Ist es respektvoll, von außerhalb dieses Hofes Fotos zu machen?',
+        },
+        {
+          label: 'Markt-Preis',
+          text: 'Dieser handgewebte Sarong ist wunderschön. Was ist Ihr bester Preis für zwei?',
+        },
+      ],
+      resultPlaceholder: 'Gib links einen Satz ein oder wähle ein Beispiel für die Übersetzung, Lautschrift und den Bali-Kulturtipp.',
+      phoneticLabel: 'Aussprache',
+      literalLabel: 'Wörtliche Bedeutung',
+      localAltLabel: 'Balinesische / Indonesische Alternative',
+      culturalTipLabel: 'Bali-Kulturtipp',
+      showLargeCard: 'Großkarte zeigen',
+      savePhrase: 'Speichern',
+      savedPhrasesHeading: 'Gespeicherte Sätze',
+      savedPhrasesSubtitle: 'Lokal gespeichert und bei Google-Anmeldung synchronisiert.',
+      noSavedTitle: 'Noch keine gespeicherten Sätze',
+      noSavedSubtitle: 'Übersetze oben einen Satz und klicke auf „Speichern“.',
+      deleteSavedAria: 'Gespeicherten Satz löschen',
+      largeCardAria: 'Vollbild-Übersetzungskarte',
+      closeLargeCardAria: 'Vollbildkarte schließen',
+      playPronunciation: 'Aussprache abspielen',
+      errorFallback: 'Übersetzung konnte derzeit nicht durchgeführt werden.',
+    },
+    itinerary: {
+      kicker: 'Drag-&-Drop-Reisestudio · Google Maps Tagesrouten',
+      heading: 'Tages-Reiseplaner',
+      subtitle: 'Ziehe deine gespeicherten Bali-Orte in deine Reisetage, passe Zeiten an oder öffne die gesamte Tagesroute direkt in Google Maps.',
+      addDayBtn: 'Tag hinzufügen',
+      poolTitle: 'Orts-Sammlung',
+      poolSubtitle: 'Ziehe einen Ort auf einen Reisetag',
+      poolSaved: 'Gemerkt',
+      poolAll: 'Alle',
+      noSavedTitle: 'Noch keine gemerkten Orte',
+      noSavedSubtitle: 'Wechsle oben auf „Alle“ oder merke dir Orte unter Entdecken.',
+      showAllSpotsBtn: 'Alle Bali-Orte anzeigen',
+      plannedTimes: (n) => `Geplant ×${n}`,
+      addToDayPlaceholder: '+ Zu Tag hinzufügen...',
+      dayTitlePrefix: (n) => `Tag ${n}`,
+      newDayTitle: (n) => `Bali Tag ${n}`,
+      emptyDaysTitle: 'Beginne deine persönliche Bali-Route',
+      emptyDaysSubtitle: 'Erstelle deinen ersten Reisetag und ziehe Orte aus der linken Liste hinein.',
+      createDay1Btn: 'Tag 1 erstellen',
+      stopsCount: (n) => `${n} ${n === 1 ? 'Stopp' : 'Stopps'}`,
+      routeOnMaps: 'Route auf Maps',
+      deleteDayAria: (n) => `Tag ${n} löschen`,
+      dropHereActive: 'Loslassen, um diesen Bali-Ort hinzuzufügen',
+      dropHereIdle: 'Orte von links hierher ziehen, um diesen Tag zu planen',
+      notePlaceholder: 'Zeit-Tipp, Fahrer-Treffpunkt oder Kaffeepause notieren...',
+      moveUpAria: 'Stopp nach oben',
+      moveDownAria: 'Stopp nach unten',
+      removeStopAria: 'Stopp entfernen',
+    },
+    visited: {
+      kicker: 'Insel-Reisetagebuch · Daten, Sterne & Notizen',
+      heading: 'Besuchte Orte',
+      subtitle: 'Halte Tempel, Klippen, Strände und Hochland-Orte deiner Bali-Reise dauerhaft mit Datum, Bewertung und Erinnerungen fest.',
+      tabVisited: 'Besucht',
+      tabRemaining: 'Noch offen',
+      completedSpots: 'Besuchte Orte',
+      exploredRegions: 'Entdeckte Regionen',
+      islandProgress: 'Insel-Fortschritt',
+      emptyTitle: 'Noch keine Orte als besucht markiert',
+      emptySubtitle: 'Hake besuchte Tempel, Strände und Wasserfälle ab, um Datum, Bewertung und persönliche Notizen zu speichern.',
+      browseRemainingBtn: 'Offene Orte ansehen',
+      visitDateLabel: 'Besuchsdatum',
+      ratingLabel: 'Bewertung',
+      personalNotesLabel: 'Persönliche Reisenotizen',
+      notesPlaceholder: 'Highlights, Lieblings-Warung in der Nähe oder Tipps fürs nächste Mal...',
+      removeVisit: 'Besuch entfernen',
+      allVisitedTitle: 'Du hast alle Orte deiner Bali-Liste besucht',
+      allVisitedSubtitle: 'Füge unter Entdecken eigene Bali-Orte hinzu, um weiter zu sammeln.',
+      markVisited: 'Als besucht markieren',
+    },
+    emergency: {
+      kicker: '100 % Offline-bereit · Kein Internet nötig',
+      heading: 'Bali Notrufnummern & Offline-Sprachführer',
+      subtitle: 'Geprüfte indonesische Notrufnummern, internationale 24/7-Kliniken auf Bali und wichtige medizinische Sätze – komplett offline verfügbar.',
+      call112Btn: '112 anrufen (Notruf Indonesien)',
+      contactsHeading: 'Notrufnummern & 24/7-Krankenhäuser',
+      contactsSubtitle: 'Tippe auf eine Nummer zum direkten Anrufen oder öffne die Klinik in Google Maps.',
+      regionPrefix: 'Gebiet:',
+      callBtn: 'Anrufen',
+      phrasebookHeading: 'Offline-Sätze für Medizin & Notfälle (Indonesisch)',
+      phrasebookSubtitle: 'Tippe auf „Karte zeigen“, um großen, gut lesbaren indonesischen Text vorzuzeigen.',
+      searchPlaceholder: 'Symptome, Allergie, Apotheke, Polizei oder Indonesisch suchen...',
+      searchAria: 'Offline-Notfallsätze durchsuchen',
+      noPhraseMatch: 'Keine passenden Offline-Sätze gefunden',
+      showAllPhrasesBtn: 'Alle Sätze anzeigen',
+      urgentTag: 'Dringend',
+      balineseLabel: 'Balinesisch:',
+      showCardBtn: 'Karte zeigen',
+      flashcardAria: 'Notfall-Sprachkarte',
+      closeFlashcardAria: 'Sprachkarte schließen',
+      playPronunciation: 'Aussprache abspielen',
+    },
+    chat: {
+      title: 'Lokaler Bali-Experte',
+      subtitleDefault: 'Routen, Restaurants, Tempel & Geheimtipps',
+      contextPrefix: 'Aktuell:',
+      welcome: 'Om Swastiastu! Ich bin dein lokaler Bali-Experte. Frag mich nach Routen in allen 9 Regionen, Top-Restaurants, Tempel-Etikette, versteckten Wasserfällen oder IDR-Budgets.',
+      resetDefault: 'Neues Gespräch gestartet. Bereit für deine Bali-Route, Restauranttipps oder Geheimtipps!',
+      resetWithSpot: (name) => `Neues Gespräch gestartet. Frag mich alles zu „${name}“ oder jedem anderen Ort auf Bali.`,
+      responseModeLabel: 'Antwortmodus',
+      modes: [
+        { id: 'fast', label: 'Schnell', hint: 'Kurze Direktantwort' },
+        { id: 'balanced', label: 'Ausgewogen', hint: 'Tages-Reiseführer' },
+        { id: 'deep', label: 'Tiefgang', hint: 'Details & Kultur' },
+        { id: 'reasoning', label: 'Analyse', hint: 'Mehrtages-Planung' },
+      ],
+      typing: 'Bali-Experte schreibt...',
+      quickQuestionsLabel: 'Schnellfragen',
+      defaultPrompts: [
+        'Schlage eine ausgewogene 3-Tage-Route für Ubud und Ost-Bali vor',
+        'Welche 4 Restaurants in Seminyak und Canggu muss man probieren?',
+        'Welche Tempel-Etikette gilt beim Besuch heiliger Anlagen?',
+      ],
+      spotPrompts: (spotName, regionLabel) => [
+        `Wann ist die beste Besuchszeit für ${spotName} und wie komme ich hin?`,
+        `Welche 2 Restaurants oder Warungs empfiehlst du nahe ${spotName}?`,
+        `Erstelle eine ideale 1-Tages-Route für ${regionLabel}.`,
+      ],
+      inputPlaceholder: 'Stelle eine Frage über Bali...',
+      inputAria: 'Nachricht an den Bali-Experten',
+      sendAria: 'Nachricht senden',
+      resetAria: 'Chat zurücksetzen',
+      closeAria: 'Bali-Chat schließen',
+      openAria: 'Lokalen Bali-Experten öffnen',
+      closeLabel: 'Guide schließen',
+      launcherLabel: 'Bali-Guide',
+      unreachableError: 'Der Bali-Experte ist gerade nicht erreichbar.',
+    },
+    errorBoundary: {
+      title: 'Etwas ist schiefgelaufen',
+      subtitle: 'Beim Laden deiner Bali-Reisedaten ist ein Fehler aufgetreten. Lade die App neu, um fortzufahren.',
+      reloadBtn: 'For Melly neu laden',
+      fallbackError: 'Ein unerwarteter Fehler ist aufgetreten.',
+    },
+  },
+
+  tr: {
+    brand: {
+      name: 'For Melly',
+      pageTitle: 'For Melly — Bali Seyahat Rehberi',
+      footerTagline: 'Bali, Endonezya Seyahat Rehberi',
+      syncedWithGoogle: 'Google hesabınızla eşitlendi',
+      signInToSync: 'Cihazlar arası eşitleme için Google ile giriş yapın',
+      emergency112: 'Acil 112',
+    },
+    nav: {
+      mainAria: 'Ana gezinme',
+      mobileAria: 'Mobil gezinme',
+      explore: 'Keşfet',
+      translator: 'Çevirmen',
+      itinerary: 'Rota Planı',
+      myTrip: 'Seyahatim',
+      visited: 'Ziyaretler',
+      emergency: 'Acil Durum',
+      visitedSub: 'Günlük ve puanlar',
+      emergencySub: 'Çevrimdışı 112 ve hastaneler',
+      swipeHint: 'Kaydır veya dokun',
+      signIn: 'Giriş Yap',
+      signingIn: 'Giriş yapılıyor...',
+      signingOut: 'Çıkış yapılıyor...',
+      signOutPrefix: 'Çıkış',
+      accountFallback: 'Hesap',
+    },
+    common: {
+      close: 'Kapat',
+      cancel: 'Vazgeç',
+      save: 'Kaydet',
+      saved: 'Kayıtlı',
+      all: 'Tümü',
+      copy: 'Kopyala',
+      copied: 'Kopyalandı',
+      listen: 'Dinle',
+      speaking: 'Okunuyor...',
+      map: 'Harita',
+      hoursShort: 'sa',
+      hoursExplore: 'sa keşif',
+      retry: 'Tekrar Dene',
+      syncing: 'Bali seyahat verileriniz eşitleniyor...',
+      quotaBannerPre: 'Google Maps API kotası aşıldı. Kendi Google Cloud projenizi bağlamak için ',
+      quotaBannerLink: 'Google Maps AI Studio rehberini inceleyin',
+      authPopupBlocked: 'Tarayıcınız Google giriş penceresini engelledi. Lütfen bu site için açılır pencerelere izin verip tekrar deneyin.',
+      authNetworkError: 'Google giriş servisine ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+      authGenericError: 'Google ile giriş yapılamadı.',
+      syncQuotaError: 'Günlük ücretsiz bulut kotasına ulaşıldı. Yerel çevrimdışı kayıt çalışmaya devam eder; bulut kotası her gün yenilenir.',
+      syncPermissionError: 'Bulut senkronizasyon yetkisi doğrulanamadı. Çıkış yapıp tekrar giriş yapmayı deneyin.',
+      syncGenericError: 'Bulut veritabanıyla senkronizasyon kurulamadı.',
+    },
+    hero: {
+      kicker: 'For Melly · Bali Seyahat Rehberi ve Yol Arkadaşı',
+      headline: 'Uluwatu falezlerinden Batı Bali’ye tüm adayı bölge bölge keşfet',
+      subtitle: '9 Bali bölgesinde tapınaklar, ödüllü restoranlar, bakir plajlar, şelaleler ve gizli köyler—her mekanın kendi tarihçe ve fiziksel detay sayfası, canlı Google Haritası ve yaratıcı stüdyosuyla tek yerde.',
+      ctaExplore: 'Bölgeleri Keşfet',
+      ctaItinerary: 'Günlük Rota Oluştur',
+      ctaEmergency: 'Çevrimdışı Acil Rehber',
+      statSpots: 'Bali Noktası',
+      statRegions: 'Bölge Rehberi',
+      statCategories: 'Detaylı Kategori',
+      imageAlt: 'Sisli gece ormanında sıcak kehribar fenerlerle aydınlanan oymalı Bali taş tapınak pavyonu',
+      imageCaption: 'Tanrılar Adası’nda akşam ışığı',
+      addCustomSpot: 'Özel Mekan Ekle',
+    },
+    commandDeck: {
+      ariaLabel: 'Bali seyahat komuta merkezi',
+      quickTranslatorTitle: 'Hızlı Bali Çevirici',
+      indonesian: 'Endonezce',
+      balinese: 'Balice',
+      quickPlaceholder: 'Örn: Uluwatu Tapınağı ne kadar?',
+      quickInputAria: 'Hızlı çevrilecek ifade',
+      translateBtn: 'Çevir',
+      quickSamples: ['Acısız olsun lütfen', 'Sörf plajı nerede?', 'Çok teşekkür ederim'],
+      translatorFooterHint: 'Detaylı çeviri ve kayıtlı ifadeler',
+      openFullTranslator: 'Tam Çevirmen',
+      currencyTitle: 'IDR Döviz ve Bali Saati',
+      idrLabel: 'Endonezya Rupisi (IDR)',
+      equivalentLabel: 'Karşılık',
+      targetCurrencyAria: 'Hedef para birimi',
+      benchmarks: [
+        { idr: 50000, label: '50 bin · Warung yemeği' },
+        { idr: 150000, label: '150 bin · Günlük motor' },
+        { idr: 650000, label: '650 bin · Özel şoför' },
+      ],
+      periodMorning: 'Altın sabah saatleri · pirinç terasları ve şelaleler için ideal',
+      periodMidday: 'Öğle güneşi · plaj kulüpleri ve gölgeli kafeler için ideal',
+      periodGolden: 'Altın saat penceresi · falezlerde gün batımı ~18:15 WITA',
+      periodEvening: 'Ada akşamı · yerel warunglar ve gece pazarları zamanı',
+      periodFallback: 'Gün batımı penceresi ~18:15 WITA',
+      tripTitle: 'Bali Seyahatiniz',
+      visitedRatioSuffix: 'gezildi',
+      regionsProgress: (r, d) => `9 bölgeden ${r} bölge keşfedildi · ${d} gün planlandı`,
+      day1Prefix: '1. Gün · ',
+      noPlannedDay: 'Henüz planlanmış gün yok',
+      emptyStopsHint: 'Rota Planlayıcı’da kayıtlı mekanları günlük programınıza sürükleyip bırakabilirsiniz.',
+      visitedJournalBtn: 'Ziyaret Günlüğü',
+      openPlannerBtn: 'Planlayıcıyı Aç',
+      translateError: 'İfade çevrilemedi.',
+    },
+    weather: {
+      title: 'Bali Hava ve Sörf',
+      zonesAria: 'Bali hava ve sörf bölgeleri',
+      refreshAria: 'Hava ve sörf durumunu yenile',
+      unavailableTitle: 'Hava durumu geçici olarak alınamadı',
+      feelsLike: 'Hissedilen',
+      sunset: 'Gün Batımı',
+      waveHeight: 'Dalga Yüksekliği',
+      swellPeriod: 'Dalga Periyodu',
+      wind: 'Rüzgâr',
+      seaTempHumidity: 'Deniz Suyu / Nem',
+      humidity: 'Nem',
+      rainNow: 'Yağış (Şu an)',
+      sunrise: 'Gün Doğumu',
+      cachedNoticePrefix: 'Son alınan veri gösteriliyor',
+      defaultAdvisory: 'Open-Meteo canlı Bali hava ve Hint Okyanusu dalga verisi.',
+      exploreRegionSuffix: 'Keşfet',
+      secShort: 'sn',
+      kmhShort: 'km/s',
+      fetchError: 'Canlı Bali hava verisine şu an ulaşılamıyor.',
+    },
+    surprise: {
+      kicker: 'Şaşırt Beni · Kaydırmalı Bali Keşif Slaytı',
+      heading: 'Kaydırarak Bali’deki Sıradaki Durağını Keşfet',
+      subtitle: (n) =>
+        `9 bölgedeki ${n} mekan arasında yana kaydırarak gez veya kategori seçip sürpriz düğmesine bas.`,
+      shuffleBtn: 'Beni Şaşırt',
+      prevAria: 'Önceki mekan slaytı',
+      nextAria: 'Sonraki mekan slaytı',
+      dragHint: 'Diğer mekana geçmek için yana kaydır veya sürükle',
+      moodAll: (n) => `Tüm Mekanlar (${n})`,
+      moodTemples: 'Tapınak & Tarih',
+      moodDining: 'Restoran & Lezzet',
+      moodBeaches: 'Plaj & Sörf',
+      moodNature: 'Şelale & Doğa',
+      moodHidden: 'Gizli Rotalar',
+      physicalScale: 'Fiziksel Ölçek & Yapı',
+      admissionTime: 'Giriş & İdeal Saat',
+      openDetail: 'Mekan Sayfasını Aç',
+      addToItinerary: 'Rotaya Ekle',
+      addedToDay: (d) => `${d} gününe eklendi`,
+      nextSpotBtn: 'Sonraki Mekan →',
+      slideOf: (cur, tot) => `${cur} / ${tot}`,
+    },
+    explore: {
+      filtersAria: 'Bölge geçişi ve mekan filtreleri',
+      searchPlaceholder: 'Plaj, tapınak, restoran ara...',
+      searchAria: 'Bali mekanlarında ara',
+      unvisitedOnly: 'Sadece Gezilmemişler',
+      emptyTitle: 'Bu filtrelere uygun Bali noktası bulunamadı',
+      emptySubtitle: 'Tüm 9 bölge rehberini görmek için aramayı veya kategori filtresini temizleyin.',
+      resetFilters: 'Filtreleri Sıfırla',
+      visitedCountSuffix: 'gezildi',
+      transportLabel: 'Ulaşım:',
+      regionSpotlight: 'Bölge Öne Çıkanı',
+      visitedBadge: 'Gezildi',
+      markVisited: 'Gezildi İşaretle',
+      markShort: 'İşaretle',
+      inspectSpot: 'Mekanı İncele',
+      inspectShort: 'İncele',
+      modalTitle: 'Özel Bali Mekanı Ekle',
+      modalCloseAria: 'Pencereyi kapat',
+      fieldName: 'Mekan Adı',
+      fieldNamePlaceholder: 'Örn: Mana Uluwatu veya Seniman Coffee Studio',
+      fieldRegion: 'Bölge',
+      fieldCategory: 'Kategori',
+      fieldAddress: 'Google Maps için Semt / Cadde (isteğe bağlı)',
+      fieldAddressPlaceholder: 'Örn: Jl. Pantai Suluban, Pecatu',
+      fieldHours: 'Tahmini Saat',
+      fieldNote: 'Kısa Not',
+      fieldNotePlaceholder: 'Neden gitmek istediğinizi veya ne sipariş edeceğinizi yazın...',
+      submitSpot: 'Mekanı Kaydet',
+      customShortFallback: (r) => `Bali ${r} bölgesinde kişisel olarak kaydedilen nokta.`,
+      customDescFallback: (r) => `${r} listenize eklendi. Canlı yol tarifi için mekan sayfasını açabilirsiniz.`,
+      customBestTime: 'Esnek',
+      customEtiquette: 'Yerel çalışma saatlerini kontrol edin ve tapınak girişlerinde özenli giyinin.',
+      customPhraseMeaning: (name) => `Lütfen beni ${name} konumuna götürün.`,
+    },
+    spotDetail: {
+      backToAll: 'Tüm Bali Mekanlarına Dön',
+      viewOnGoogleMaps: 'Burayı Google Maps’te Gör',
+      markedVisited: 'Gezildi İşaretli',
+      markVisited: 'Gezildi İşaretle',
+      addToDayLabel: 'Rotaya ekle:',
+      dayPrefix: (n) => `${n}. Gün`,
+      addedToDay: (d) => `${d} gününe eklendi`,
+      openingHours: 'Açılış Saatleri',
+      admissionBudget: 'Giriş / Tahmini Bütçe',
+      bestTime: 'En İdeal Zaman',
+      dressCode: 'Giyim ve Hazırlık',
+      historyKicker: 'Tarihçe ve Kültürel Bağlam',
+      historyHeading: 'Mekanın Hikâyesi ve Önemi',
+      highlightsHeading: 'Öne Çıkan Özellikler',
+      etiquetteTitle: 'Yerel Görgü ve Saha İpucu',
+      usefulPhraseTitle: 'Burada İşe Yarar İfade',
+      listenIndonesian: 'Endonezce Telaffuzu Dinle',
+      physicalKicker: 'Fiziksel ve Mimari Profil',
+      physicalHeading: 'Teknik ve Coğrafi Veriler',
+      eraLabel: 'Dönem / Kuruluş',
+      physicalStructureLabel: 'Fiziksel Yapı',
+      scaleElevationLabel: 'Ölçek ve Rakım',
+      architectureGeologyLabel: 'Mimari ve Jeoloji',
+      accessDifficultyLabel: 'Erişim Zorluğu',
+      coordinatesLabel: 'Koordinatlar',
+      nearbyDiningKicker: 'Yakındaki Restoranlar ve Warunglar',
+      nearbyDiningHeading: 'Bu Mekan Çevresinde Nerede Yenir?',
+      nearbySpotsKicker: 'Mesafeye Göre Sıralı Çevre Keşfi',
+      nearbySpotsHeading: 'Yakındaki Diğer Bali Durakları',
+      mapKicker: 'Canlı Konum ve Çevre Haritası',
+      mapHeading: 'Harita Üzerinde Konum ve Yakın Noktalar',
+      mapSubtitle: 'Sarı işaret bu mekanı, zümrüt işaretler ise en yakın restoran, tapınak ve durakları gösterir.',
+      mapFallbackText: 'Etkileşimli harita şu an yüklenemedi. Aşağıdaki düğmeden konumu doğrudan Google Maps’te açabilirsiniz.',
+      openSpotPage: 'Mekan Sayfasını Aç',
+    },
+    studio: {
+      kickerPrefix: 'Yaratıcı Bali Stüdyosu',
+      heading: 'Bu Mekan İçin Video, Müzik ve Katmanlı Kartpostal Üret',
+      subtitle: 'Mekanın atmosferini önceden hissetmek için 8 saniyelik video, kendi fotoğrafınızdan canlandırma, Bali esintili müzik veya düzenlenebilir katmanlı SVG kartpostal oluşturun.',
+      tabTextVideo: 'Metinden Video',
+      tabImageVideo: 'Fotoğraftan Video',
+      tabMusic: 'Mekana Özel Müzik',
+      tabSvg: 'Katmanlı Kartpostal',
+      scenePromptLabel: 'Video Sahne Tarifi',
+      aspectRatio: 'En-Boy Oranı',
+      landscape: '16:9 Yatay',
+      portrait: '9:16 Dikey',
+      generatingVideo: '8 sn Sinematik Video Üretiliyor...',
+      generateVideoBtn: 'Metinden Video Üret',
+      downloadVideo: 'Videoyu İndir (.mp4)',
+      videoWaiting: 'Sahne kareleri işleniyor (yaklaşık 20–60 saniye sürebilir)...',
+      videoPlaceholder: (name) => `${name} için sinematik önizleme videonuz burada oynatılacak.`,
+      uploadPhotoLabel: 'Canlandırılacak Fotoğrafı Yükleyin',
+      chooseAnotherPhoto: 'Başka Fotoğraf Seç',
+      selectPhotoTitle: 'Cihazınızdan bir fotoğraf seçin',
+      selectPhotoHint: 'JPEG, PNG veya WebP · En fazla 8 MB',
+      motionPromptLabel: 'Hareket ve Kamera Yönlendirmesi',
+      animatingPhoto: 'Fotoğraf Canlandırılıyor...',
+      animatePhotoBtn: 'Fotoğrafı Videoya Dönüştür',
+      downloadAnimation: 'Canlandırmayı İndir (.mp4)',
+      imgVideoWaiting: 'Yüklediğiniz fotoğraf videoya dönüştürülüyor...',
+      imgVideoPlaceholder: 'Kendi seyahat fotoğrafınızı yükleyip 8 saniyelik hareketli bir anıya dönüştürün.',
+      musicPromptLabel: 'Müzik Tarzı ve Atmosfer Tarifi',
+      trackLength: 'Parça Uzunluğu',
+      clip30s: '30 sn Klip',
+      fullTrack: 'Tam Parça',
+      composingMusic: 'Bali Müziği Besteleniyor...',
+      composeMusicBtn: 'Mekana Özel Müzik Bestele',
+      composedBadge: 'Bestelendi',
+      soundtrackSuffix: 'Atmosfer Müziği',
+      downloadBtn: 'İndir',
+      lyricsHeading: 'Üretilen Sözler / Yapı Notları',
+      musicWaiting: 'Lyria ses motoru mekana özel bestenizi oluşturuyor...',
+      musicPlaceholder: 'Gamelan, suling flütü ve tropikal tınılarla bu mekana özel müzik besteleyin.',
+      svgPromptAria: 'Katmanlı kartpostal tasarım tarifi',
+      generatingLayers: 'Katmanlar Üretiliyor...',
+      generatePostcardBtn: 'Katmanlı Kartpostal Üret',
+      layersSummary: (l, t) => `${l} düzenlenebilir katman · ${t} metin alanı`,
+      downloadSvgBtn: 'Düzenlenmiş .SVG İndir',
+      svgWaiting: 'Vektörel katmanlar ayrıştırılıyor...',
+      svgPlaceholder: 'Katmanlı kartpostal üretildikten sonra katmanları gizleyebilir, sıralayabilir, renk ve metinleri canlı değiştirebilirsiniz.',
+      layerManagerTitle: 'Katman Yöneticisi (Aç/Kapat, Sırala, Renklendir)',
+      layerManagerEmpty: 'Önce yukarıdan bir katmanlı kartpostal üretin.',
+      liveTextEditing: 'Canlı Metin Düzenleme',
+      invalidImageFormat: 'Lütfen JPEG, PNG veya WebP formatında bir fotoğraf seçin.',
+      imageTooLarge: 'Fotoğraf boyutu en fazla 8 MB olmalıdır.',
+      videoError: 'Video üretimi başarısız oldu.',
+      imgVideoError: 'Fotoğraf canlandırma başarısız oldu.',
+      musicError: 'Müzik üretimi başarısız oldu.',
+      svgError: 'Katmanlı kartpostal üretimi başarısız oldu.',
+    },
+    translator: {
+      kicker: 'Yazılı Çeviri ve Telaffuz Dinleme · Endonezce ve Balice',
+      heading: 'Bali Seyahat Çevirmeni',
+      subtitle: 'Bahasa Indonesia ve Basa Bali dillerine doğal çeviri, hece hece telaffuz, yerel görgü ipucu ve sesli telaffuz dinleme.',
+      toneLabel: 'Üslup',
+      tonePolite: 'Kibar',
+      toneCasual: 'Günlük',
+      toneFormal: 'Resmi',
+      liveMode: 'Anlık çeviri',
+      swapAria: 'Dilleri değiştir',
+      sourceLabel: 'Kaynak Dil',
+      targetLabel: 'Hedef Dil',
+      inputPlaceholder: 'Şoför, warung, tapınak veya pazar için bir cümle yazın...',
+      clearAria: 'Metni temizle',
+      translateNow: 'Çevir',
+      translating: 'Çevriliyor...',
+      charsCount: (n) => `${n} / 1.500`,
+      quickPromptsTitle: 'Hazır Bali İfadeleri',
+      quickPrompts: [
+        {
+          label: 'Warung siparişi',
+          text: 'Afedersiniz, fıstıksız Nasi Campur ve taze genç hindistan cevizi alabilir miyim?',
+        },
+        {
+          label: 'Şoförle duraklama',
+          text: 'Merhaba, Ubud’a dönerken yol üzerindeki yerel bir kahve bahçesinde durabilir miyiz?',
+        },
+        {
+          label: 'Tapınak görgüsü',
+          text: 'Günaydın! Bu avlunun dışından fotoğraf çekmem saygılı olur mu?',
+        },
+        {
+          label: 'Pazar pazarlığı',
+          text: 'Bu el dokuması sarong çok güzel. İki tane alırsam son fiyatınız ne olur?',
+        },
+      ],
+      resultPlaceholder: 'Endonezce/Balice çeviri, hece telaffuzu ve kültürel ipucu için soldan bir ifade yazın veya hazır örnek seçin.',
+      phoneticLabel: 'Okunuş',
+      literalLabel: 'Kelime anlamı',
+      localAltLabel: 'Yerel Balice / Endonezce karşılığı',
+      culturalTipLabel: 'Bali kültürel ipucu',
+      showLargeCard: 'Büyük Kart Göster',
+      savePhrase: 'İfadeyi Kaydet',
+      savedPhrasesHeading: 'Kayıtlı Seyahat İfadeleri',
+      savedPhrasesSubtitle: 'Cihazınızda saklanır ve Google ile giriş yaptığınızda eşitlenir.',
+      noSavedTitle: 'Henüz kayıtlı ifade yok',
+      noSavedSubtitle: 'Yukarıda bir cümle çevirip “İfadeyi Kaydet” düğmesine basın.',
+      deleteSavedAria: 'Kayıtlı ifadeyi sil',
+      largeCardAria: 'Tam ekran çeviri kartı',
+      closeLargeCardAria: 'Tam ekran kartı kapat',
+      playPronunciation: 'Telaffuzu Dinle',
+      errorFallback: 'Çeviri şu an tamamlanamadı.',
+    },
+    itinerary: {
+      kicker: 'Sürükle-Bırak Gezi Stüdyosu · Çok Duraklı Google Maps Rotaları',
+      heading: 'Günlük Rota Planlayıcı',
+      subtitle: 'Kaydettiğiniz Bali noktalarını günlük programınıza sürükleyin, sırayı düzenleyin veya tüm günün rotasını tek tıkla Google Maps’te açın.',
+      addDayBtn: 'Gün Ekle',
+      poolTitle: 'Mekan Havuzu',
+      poolSubtitle: 'Herhangi bir mekanı günün üzerine sürükleyin',
+      poolSaved: 'Kayıtlı',
+      poolAll: 'Tümü',
+      noSavedTitle: 'Henüz kayıtlı mekan yok',
+      noSavedSubtitle: 'Yukarıdan “Tümü” sekmesine geçin veya Keşfet bölümünden mekan kaydedin.',
+      showAllSpotsBtn: 'Tüm Bali Noktalarını Göster',
+      plannedTimes: (n) => `Planlandı ×${n}`,
+      addToDayPlaceholder: '+ Güne ekle...',
+      dayTitlePrefix: (n) => `${n}. Gün`,
+      newDayTitle: (n) => `Bali ${n}. Gün`,
+      emptyDaysTitle: 'Kendi Bali rotanızı oluşturmaya başlayın',
+      emptyDaysSubtitle: 'İlk gezi gününüzü oluşturun ve sol paneldeki mekanları zaman çizelgenize sürükleyin.',
+      createDay1Btn: '1. Günü Oluştur',
+      stopsCount: (n) => `${n} durak`,
+      routeOnMaps: 'Haritada Rota',
+      deleteDayAria: (n) => `${n}. günü sil`,
+      dropHereActive: 'Bu Bali mekanını buraya eklemek için bırakın',
+      dropHereIdle: 'Bu günü planlamak için soldaki mekanları buraya sürükleyin',
+      notePlaceholder: 'Saat ipucu, şoför buluşma notu veya kafe molası ekleyin...',
+      moveUpAria: 'Durağı yukarı taşı',
+      moveDownAria: 'Durağı aşağı taşı',
+      removeStopAria: 'Durağı günden çıkar',
+    },
+    visited: {
+      kicker: 'Ada Seyahat Günlüğü · Tarihler, Puanlar ve Notlar',
+      heading: 'Ziyaret Edilen Yerler',
+      subtitle: 'Bali’de keşfettiğiniz tapınakları, falezleri, plajları ve yaylaları kişisel gezi günlüğünüzde kalıcı olarak saklayın.',
+      tabVisited: 'Gezilenler',
+      tabRemaining: 'Gezilecekler',
+      completedSpots: 'Tamamlanan Nokta',
+      exploredRegions: 'Keşfedilen Bölge',
+      islandProgress: 'Ada İlerlemesi',
+      emptyTitle: 'Henüz gezildi olarak işaretlenen yer yok',
+      emptySubtitle: 'Bali’de keşfettiğiniz tapınakları, plajları ve şelaleleri işaretleyerek ziyaret tarihlerini, puanlarınızı ve kişisel anılarınızı kaydedin.',
+      browseRemainingBtn: 'Gezilecek Yerlere Göz At',
+      visitDateLabel: 'Ziyaret tarihi',
+      ratingLabel: 'Puan',
+      personalNotesLabel: 'Kişisel gezi notları',
+      notesPlaceholder: 'Öne çıkan detayları, yakındaki favori warungları veya bir sonraki sefer için ipuçlarını yazın...',
+      removeVisit: 'Ziyareti Kaldır',
+      allVisitedTitle: 'Bali listenizdeki tüm noktaları ziyaret ettiniz',
+      allVisitedSubtitle: 'Takibe devam etmek için Keşfet sekmesinden yeni özel Bali mekanları ekleyebilirsiniz.',
+      markVisited: 'Gezildi İşaretle',
+    },
+    emergency: {
+      kicker: '%100 Çevrimdışı Hazır · İnternet Gerektirmez',
+      heading: 'Bali Acil Numaraları ve Çevrimdışı Sözlük',
+      subtitle: 'Doğrulanmış Endonezya acil yardım hatları, Bali genelindeki 7/24 uluslararası hastaneler ve cihazınızda çevrimdışı saklanan temel sağlık ile güvenlik cümleleri.',
+      call112Btn: '112’yi Ara (Endonezya Acil)',
+      contactsHeading: 'Acil Numaralar ve 7/24 Hastaneler',
+      contactsSubtitle: 'Doğrudan aramak için herhangi bir numaraya dokunun veya hastane konumunu Google Maps’te açın.',
+      regionPrefix: 'Bölge:',
+      callBtn: 'Ara',
+      phrasebookHeading: 'Çevrimdışı Sağlık ve Temel Endonezce Cümleler',
+      phrasebookSubtitle: 'Doktora, eczacıya, şoföre veya görevliye büyük puntolu Endonezce metni göstermek için “Kartı Göster” düğmesini kullanın.',
+      searchPlaceholder: 'Belirti, alerji, eczane, polis veya Endonezce kelime ara...',
+      searchAria: 'Çevrimdışı acil durum cümlelerinde ara',
+      noPhraseMatch: 'Eşleşen çevrimdışı cümle bulunamadı',
+      showAllPhrasesBtn: 'Tüm Cümleleri Göster',
+      urgentTag: 'Acil',
+      balineseLabel: 'Balice:',
+      showCardBtn: 'Kartı Göster',
+      flashcardAria: 'Acil durum ifade kartı',
+      closeFlashcardAria: 'İfade kartını kapat',
+      playPronunciation: 'Telaffuzu Çal',
+    },
+    chat: {
+      title: 'Yerel Bali Uzmanı',
+      subtitleDefault: 'Rota, restoran, tapınak ve gizli nokta rehberi',
+      contextPrefix: 'Bağlam:',
+      welcome: 'Om Swastiastu! Ben yerel Bali rehberinizim. 9 bölgede rota planı, en iyi restoranlar, tapınak görgü kuralları, gizli şelaleler veya bütçe (IDR) hakkında ne sormak istersiniz?',
+      resetDefault: 'Yeni sohbet başlatıldı. Bali rotanız, restoran önerileri veya gizli duraklar için hazırım!',
+      resetWithSpot: (name) => `Yeni sohbet başlatıldı. Şu an incelediğiniz "${name}" mekanı veya Bali’nin herhangi bir bölgesi hakkında bana soru sorabilirsiniz.`,
+      responseModeLabel: 'Yanıt Modu',
+      modes: [
+        { id: 'fast', label: 'Hızlı', hint: 'Anlık kısa yanıt' },
+        { id: 'balanced', label: 'Dengeli', hint: 'Günlük rehberlik' },
+        { id: 'deep', label: 'Derin', hint: 'Detaylı rota ve kültür' },
+        { id: 'reasoning', label: 'Analiz', hint: 'Çok günlük planlama' },
+      ],
+      typing: 'Bali rehberi yazıyor...',
+      quickQuestionsLabel: 'Hızlı Sorular',
+      defaultPrompts: [
+        'Ubud ve Doğu Bali için 3 günlük dengeli rota öner',
+        'Seminyak ve Canggu’da mutlaka gidilecek 4 restoran?',
+        'Tapınaklara girerken dikkat etmem gereken görgü kuralları neler?',
+      ],
+      spotPrompts: (spotName, regionLabel) => [
+        `${spotName} için en iyi ziyaret saati ve ulaşım tüyosu nedir?`,
+        `${spotName} yakınında önereceğin 2 restoran veya warung?`,
+        `${regionLabel} bölgesinde 1 günlük ideal rota çıkar.`,
+      ],
+      inputPlaceholder: 'Bali hakkında bir soru sorun...',
+      inputAria: 'Bali rehberine mesaj yazın',
+      sendAria: 'Mesajı gönder',
+      resetAria: 'Sohbeti sıfırla',
+      closeAria: 'Bali rehberi sohbetini kapat',
+      openAria: 'Yerel Bali Uzmanı sohbet rehberini aç',
+      closeLabel: 'Rehberi Kapat',
+      launcherLabel: 'Bali Rehberi',
+      unreachableError: 'Bali rehberine şu an ulaşılamıyor.',
+    },
+    errorBoundary: {
+      title: 'Bir sorun oluştu',
+      subtitle: 'Bali seyahat verileriniz yüklenirken bir hata meydana geldi. Uygulamayı yenileyerek devam edebilirsiniz.',
+      reloadBtn: 'For Melly’yi Yenile',
+      fallbackError: 'Beklenmeyen bir hata oluştu.',
+    },
+  },
+};
+
+const REGION_LABELS: Record<AppLanguage, Record<BaliRegion, string>> = {
+  en: {
+    Uluwatu: 'Uluwatu',
+    Ubud: 'Ubud',
+    Canggu: 'Canggu',
+    Seminyak: 'Seminyak',
+    'Nusa Penida': 'Nusa Penida & Islands',
+    'East Bali': 'East Bali',
+    'North & Kintamani': 'North & Kintamani',
+    'Sanur & Nusa Dua': 'Sanur & Nusa Dua',
+    'West Bali & Tabanan': 'West Bali & Tabanan',
+  },
+  de: {
+    Uluwatu: 'Uluwatu',
+    Ubud: 'Ubud',
+    Canggu: 'Canggu',
+    Seminyak: 'Seminyak',
+    'Nusa Penida': 'Nusa Penida & Inseln',
+    'East Bali': 'Ost-Bali',
+    'North & Kintamani': 'Nord-Bali & Kintamani',
+    'Sanur & Nusa Dua': 'Sanur & Nusa Dua',
+    'West Bali & Tabanan': 'West-Bali & Tabanan',
+  },
+  tr: {
+    Uluwatu: 'Uluwatu',
+    Ubud: 'Ubud',
+    Canggu: 'Canggu',
+    Seminyak: 'Seminyak',
+    'Nusa Penida': 'Nusa Penida & Adalar',
+    'East Bali': 'Doğu Bali',
+    'North & Kintamani': 'Kuzey & Kintamani',
+    'Sanur & Nusa Dua': 'Sanur & Nusa Dua',
+    'West Bali & Tabanan': 'Batı Bali & Tabanan',
+  },
+};
+
+const CATEGORY_LABELS: Record<AppLanguage, Record<SpotCategory, string>> = {
+  en: {
+    'Beaches & Surf': 'Beaches & Surf',
+    'Beach Clubs': 'Beach Clubs',
+    Temples: 'Temples',
+    'Waterfalls & Nature': 'Waterfalls & Nature',
+    'Fine Dining & Restaurants': 'Restaurants',
+    'Warungs & Cafes': 'Warungs & Cafes',
+    'Markets & Hidden Gems': 'Markets & Hidden Gems',
+  },
+  de: {
+    'Beaches & Surf': 'Strände & Surf',
+    'Beach Clubs': 'Beach Clubs',
+    Temples: 'Tempel',
+    'Waterfalls & Nature': 'Wasserfälle & Natur',
+    'Fine Dining & Restaurants': 'Restaurants',
+    'Warungs & Cafes': 'Warungs & Cafés',
+    'Markets & Hidden Gems': 'Märkte & Geheimtipps',
+  },
+  tr: {
+    'Beaches & Surf': 'Plaj & Sörf',
+    'Beach Clubs': 'Plaj Kulüpleri',
+    Temples: 'Tapınaklar',
+    'Waterfalls & Nature': 'Şelale & Doğa',
+    'Fine Dining & Restaurants': 'Restoranlar',
+    'Warungs & Cafes': 'Warung & Kafe',
+    'Markets & Hidden Gems': 'Pazar & Gizli Rotalar',
+  },
+};
+
+const PRICE_TIER_LABELS: Record<AppLanguage, Record<NonNullable<BaliSpot['priceTier']>, string>> = {
+  en: {
+    Free: 'Free',
+    Budget: 'Budget',
+    'Mid-Range': 'Mid-Range',
+    Upscale: 'Upscale',
+  },
+  de: {
+    Free: 'Kostenlos',
+    Budget: 'Günstig',
+    'Mid-Range': 'Mittelklasse',
+    Upscale: 'Gehoben',
+  },
+  tr: {
+    Free: 'Ücretsiz',
+    Budget: 'Ekonomik',
+    'Mid-Range': 'Orta Segment',
+    Upscale: 'Üst Segment',
+  },
+};
+
+const EMERGENCY_CATEGORY_LABELS: Record<AppLanguage, Record<EmergencyCategory, string>> = {
+  en: {
+    'Urgent & Safety': 'Urgent & Safety',
+    'Medical & Symptoms': 'Medical & Symptoms',
+    'Allergies & Pharmacy': 'Allergies & Pharmacy',
+    'Police & Lost Items': 'Police & Lost Items',
+    'Everyday & Transport': 'Everyday & Transport',
+  },
+  de: {
+    'Urgent & Safety': 'Notfall & Sicherheit',
+    'Medical & Symptoms': 'Medizin & Symptome',
+    'Allergies & Pharmacy': 'Allergien & Apotheke',
+    'Police & Lost Items': 'Polizei & Verlust',
+    'Everyday & Transport': 'Alltag & Transport',
+  },
+  tr: {
+    'Urgent & Safety': 'Acil & Güvenlik',
+    'Medical & Symptoms': 'Sağlık & Belirtiler',
+    'Allergies & Pharmacy': 'Alerji & Eczane',
+    'Police & Lost Items': 'Polis & Kayıp Eşya',
+    'Everyday & Transport': 'Günlük & Ulaşım',
+  },
+};
+
+const CONTACT_CATEGORY_LABELS: Record<AppLanguage, Record<EmergencyContact['category'], string>> = {
+  en: {
+    'Emergency Line': 'Emergency Line',
+    '24/7 Hospital': '24/7 Hospital',
+    'Tourist Support': 'Tourist Support',
+  },
+  de: {
+    'Emergency Line': 'Notruf',
+    '24/7 Hospital': '24/7 Klinik',
+    'Tourist Support': 'Touristen-Hilfe',
+  },
+  tr: {
+    'Emergency Line': 'Acil Hat',
+    '24/7 Hospital': '7/24 Hastane',
+    'Tourist Support': 'Turist Destek',
+  },
+};
+
+export function getRegionLabel(region: BaliRegion, lang: AppLanguage): string {
+  return REGION_LABELS[lang]?.[region] ?? region;
+}
+
+export function getCategoryLabel(category: SpotCategory, lang: AppLanguage): string {
+  return CATEGORY_LABELS[lang]?.[category] ?? category;
+}
+
+export function getPriceTierLabel(tier: BaliSpot['priceTier'], lang: AppLanguage): string {
+  if (!tier) return '';
+  return PRICE_TIER_LABELS[lang]?.[tier] ?? tier;
+}
+
+export function getEmergencyCategoryLabel(category: EmergencyCategory, lang: AppLanguage): string {
+  return EMERGENCY_CATEGORY_LABELS[lang]?.[category] ?? category;
+}
+
+export function getContactCategoryLabel(
+  category: EmergencyContact['category'],
+  lang: AppLanguage,
+): string {
+  return CONTACT_CATEGORY_LABELS[lang]?.[category] ?? category;
+}
+
+export function getDifficultyLabel(
+  difficulty: 'Kolay' | 'Orta' | 'Zorlu',
+  lang: AppLanguage,
+): string {
+  if (lang === 'tr') return difficulty;
+  if (lang === 'de') {
+    if (difficulty === 'Kolay') return 'Leicht';
+    if (difficulty === 'Orta') return 'Mittel';
+    return 'Anspruchsvoll';
+  }
+  if (difficulty === 'Kolay') return 'Easy';
+  if (difficulty === 'Orta') return 'Moderate';
+  return 'Challenging';
+}
+
+export function formatCoords(lat: number, lng: number, lang: AppLanguage): string {
+  const s = lang === 'tr' ? 'G' : 'S';
+  const e = lang === 'tr' ? 'D' : lang === 'de' ? 'O' : 'E';
+  return `${Math.abs(lat).toFixed(4)}°${s}, ${lng.toFixed(4)}°${e}`;
+}

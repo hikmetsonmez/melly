@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { formatCoords, getCategoryLabel, getRegionLabel } from '../i18n/translations';
 import type { BaliSpot } from '../types/bali';
 
 interface SpotMediaProps {
@@ -55,14 +57,22 @@ const TONE_PALETTES: Record<
 };
 
 export function SpotMedia({ spot, aspectClass = 'aspect-[4/3]' }: SpotMediaProps) {
+  const { lang } = useLanguage();
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [spot.imageUrl]);
+
+  const elevSuffix = lang === 'tr' ? 'm rakım' : lang === 'de' ? 'm Höhe' : 'm elev.';
+  const coordsText = formatCoords(spot.lat, spot.lng, lang);
 
   if (spot.imageUrl && !imgFailed) {
     return (
       <div className={`relative w-full ${aspectClass} overflow-hidden bg-[#0A1612]`}>
         <img
           src={spot.imageUrl}
-          alt={`${spot.name} in ${spot.region}, Bali`}
+          alt={`${spot.name}, ${getRegionLabel(spot.region, lang)}, Bali`}
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setImgFailed(true)}
@@ -73,11 +83,12 @@ export function SpotMedia({ spot, aspectClass = 'aspect-[4/3]' }: SpotMediaProps
           className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#07110E]/85 via-[#07110E]/30 to-transparent"
         />
         <div className="pointer-events-none absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-[11px] font-mono tabular-nums text-[#E8EDE9]">
-          <span>
-            {Math.abs(spot.lat).toFixed(4)}°S, {spot.lng.toFixed(4)}°E
-          </span>
+          <span>{coordsText}</span>
           {spot.elevationMeters !== undefined && (
-            <span className="text-[#F2BC57]">{spot.elevationMeters}m elev</span>
+            <span className="text-[#F2BC57]">
+              {spot.elevationMeters}
+              {elevSuffix}
+            </span>
           )}
         </div>
       </div>
@@ -113,8 +124,8 @@ export function SpotMedia({ spot, aspectClass = 'aspect-[4/3]' }: SpotMediaProps
       <div
         className={`relative z-10 flex items-center justify-between text-[11px] font-mono tabular-nums ${palette.muted}`}
       >
-        <span>{spot.region}</span>
-        <span>{spot.category}</span>
+        <span>{getRegionLabel(spot.region, lang)}</span>
+        <span>{getCategoryLabel(spot.category, lang)}</span>
       </div>
 
       <div className="relative z-10 mt-auto">
@@ -124,11 +135,12 @@ export function SpotMedia({ spot, aspectClass = 'aspect-[4/3]' }: SpotMediaProps
         <div
           className={`mt-1.5 flex items-center justify-between text-[11px] font-mono tabular-nums ${palette.muted}`}
         >
-          <span>
-            {Math.abs(spot.lat).toFixed(4)}°S, {spot.lng.toFixed(4)}°E
-          </span>
+          <span>{coordsText}</span>
           {spot.elevationMeters !== undefined && (
-            <span className="text-[#E5A93B]">{spot.elevationMeters}m elev</span>
+            <span className="text-[#E5A93B]">
+              {spot.elevationMeters}
+              {elevSuffix}
+            </span>
           )}
         </div>
       </div>

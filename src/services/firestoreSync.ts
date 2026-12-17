@@ -34,6 +34,8 @@ const VALID_REGIONS = new Set<BaliRegion>([
   'Nusa Penida',
   'East Bali',
   'North & Kintamani',
+  'Sanur & Nusa Dua',
+  'West Bali & Tabanan',
 ]);
 
 const VALID_CATEGORIES = new Set<SpotCategory>([
@@ -41,6 +43,7 @@ const VALID_CATEGORIES = new Set<SpotCategory>([
   'Beach Clubs',
   'Temples',
   'Waterfalls & Nature',
+  'Fine Dining & Restaurants',
   'Warungs & Cafes',
   'Markets & Hidden Gems',
 ]);
@@ -113,7 +116,7 @@ export async function ensureUserProfileAndLoad(
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
       isNewProfile = true;
-      savedSpotIds = fallbackSavedSpotIds.map(sanitizeId).slice(0, 100);
+      savedSpotIds = fallbackSavedSpotIds.map(sanitizeId).slice(0, 200);
       await setDoc(userRef, {
         ownerId: uid,
         displayName: clampString(user.displayName || 'Bali Traveler', 120),
@@ -124,7 +127,7 @@ export async function ensureUserProfileAndLoad(
     } else {
       const data = snap.data();
       savedSpotIds = Array.isArray(data.savedSpotIds)
-        ? (data.savedSpotIds as string[]).filter((s) => typeof s === 'string').slice(0, 100)
+        ? (data.savedSpotIds as string[]).filter((s) => typeof s === 'string').slice(0, 200)
         : [];
     }
   } catch (err) {
@@ -287,7 +290,7 @@ export async function syncSavedSpotIds(uid: string, savedSpotIds: string[]): Pro
   const path = `users/${uid}`;
   try {
     await updateDoc(doc(db, 'users', uid), {
-      savedSpotIds: savedSpotIds.map(sanitizeId).slice(0, 100),
+      savedSpotIds: savedSpotIds.map(sanitizeId).slice(0, 200),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {

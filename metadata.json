@@ -1,6 +1,6 @@
 {
   "name": "Dewata — Bali Travel Companion",
   "description": "Real-time Indonesian and Balinese translator, curated Bali spots with Google Maps links, visited places tracker, drag-and-drop itinerary planner, and offline emergency phrasebook.",
-  "requestFramePermissions": ["microphone"],
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
