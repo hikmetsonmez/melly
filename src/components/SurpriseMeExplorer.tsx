@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getLocalizedSpotArchivalDetails } from '../data/localizedData';
+import { SURPRISE_MOOD_PREVIEW_IMAGES } from '../data/spotImages';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   getCategoryLabel,
@@ -323,13 +324,22 @@ export function SurpriseMeExplorer({
                 key={opt.id}
                 type="button"
                 onClick={() => setMood(opt.id)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#19352B] text-[#E5A93B] border-[#E5A93B]/60'
                     : 'bg-[#0D1C17] text-[#9BB2A7] border-[#1E372D] hover:text-[#F3F5F2]'
                 }`}
               >
-                {opt.label}
+                <img
+                  src={SURPRISE_MOOD_PREVIEW_IMAGES[opt.id]}
+                  alt={opt.label}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className={`h-5 w-7 rounded object-cover shrink-0 border ${
+                    active ? 'border-[#E5A93B]/70' : 'border-[#244236]'
+                  }`}
+                />
+                <span>{opt.label}</span>
               </button>
             );
           })}

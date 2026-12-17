@@ -22,6 +22,7 @@ import type {
 import { translateBaliResilient } from '../utils/baliTranslate';
 import { speakWithGeminiOrFallback, type SpeechSpeed } from '../utils/speech';
 import { BaliWeatherSurfWidget } from './BaliWeatherSurfWidget';
+import { SpotThumb } from './SpotMedia';
 
 interface HomepageCommandDeckProps {
   spots: BaliSpot[];
@@ -529,7 +530,8 @@ export function HomepageCommandDeck({
                   onClick={() => onOpenSpotDetail(spot.id)}
                   className="w-full flex items-center justify-between gap-2 text-xs text-[#D5E0DA] hover:text-[#E5A93B] transition-colors group cursor-pointer text-left"
                 >
-                  <span className="truncate flex items-center gap-1.5 min-w-0">
+                  <span className="truncate flex items-center gap-2 min-w-0">
+                    <SpotThumb spot={spot} className="h-6 w-9 rounded" />
                     <span className="font-mono text-[10px] text-[#7F968B] tabular-nums shrink-0">
                       {stop.timeSlot || '--:--'}
                     </span>

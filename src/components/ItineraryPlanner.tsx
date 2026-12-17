@@ -24,6 +24,7 @@ import type {
   ItineraryStop,
   VisitedRecord,
 } from '../types/bali';
+import { SpotThumb } from './SpotMedia';
 
 interface ItineraryPlannerProps {
   spots: BaliSpot[];
@@ -348,9 +349,10 @@ export function ItineraryPlanner({
                   >
                     <div className="flex items-start gap-2.5">
                       <GripVertical
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#637C71] group-hover:text-[#E5A93B]"
+                        className="mt-1 h-4 w-4 shrink-0 text-[#637C71] group-hover:text-[#E5A93B]"
                         aria-hidden="true"
                       />
+                      <SpotThumb spot={spot} className="h-11 w-14 rounded-lg" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <button
@@ -570,6 +572,15 @@ export function ItineraryPlanner({
                                     {String(stopIdx + 1).padStart(2, '0')}
                                   </span>
                                 </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenSpotDetail(spot.id)}
+                                  aria-label={spot.name}
+                                  className="shrink-0 cursor-pointer"
+                                >
+                                  <SpotThumb spot={spot} className="h-12 w-16 rounded-lg" />
+                                </button>
 
                                 <div className="flex-1 min-w-0 space-y-2.5">
                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

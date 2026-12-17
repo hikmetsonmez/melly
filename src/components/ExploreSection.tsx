@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { HERO_IMAGE_URL } from '../data/baliSpots';
 import { getLocalizedRegionChapters } from '../data/localizedData';
+import { CATEGORY_PREVIEW_IMAGES, REGION_PREVIEW_IMAGES } from '../data/spotImages';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   formatCoords,
@@ -462,7 +463,7 @@ export function ExploreSection({
                     }
                     scrollToRegion(chapter.slug, chapter.id);
                   }}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
                       ? 'bg-[#E5A93B] text-[#07110E] border-[#E5A93B]'
                       : isOpen
@@ -470,6 +471,15 @@ export function ExploreSection({
                         : 'bg-[#0D1C17] text-[#C8D6CF] border-[#1E372D] hover:border-[#325748] hover:text-[#F3F5F2]'
                   }`}
                 >
+                  <img
+                    src={REGION_PREVIEW_IMAGES[chapter.id]}
+                    alt={getRegionLabel(chapter.id, lang)}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    className={`h-6 w-8 rounded-md object-cover shrink-0 border ${
+                      isActive ? 'border-[#07110E]/30' : 'border-[#254438]'
+                    }`}
+                  />
                   <span className="font-mono text-[10px] opacity-75">{chapter.chapterNumber}</span>
                   <span>{getRegionLabel(chapter.id, lang)}</span>
                   <span
@@ -517,18 +527,28 @@ export function ExploreSection({
           <div className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {CATEGORIES.map((cat) => {
               const active = selectedCategory === cat;
+              const label = cat === 'All' ? t.common.all : getCategoryLabel(cat, lang);
               return (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-[#19352B] text-[#E5A93B] border border-[#2F5949]'
-                      : 'bg-[#0B1713] text-[#9BB2A7] border border-transparent hover:text-[#F3F5F2] hover:bg-[#12241D]'
+                      : 'bg-[#0B1713] text-[#9BB2A7] border border-[#193027] hover:text-[#F3F5F2] hover:bg-[#12241D]'
                   }`}
                 >
-                  {cat === 'All' ? t.common.all : getCategoryLabel(cat, lang)}
+                  <img
+                    src={CATEGORY_PREVIEW_IMAGES[cat]}
+                    alt={label}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    className={`h-5 w-7 rounded object-cover shrink-0 border ${
+                      active ? 'border-[#E5A93B]/60' : 'border-[#213D32]'
+                    }`}
+                  />
+                  <span>{label}</span>
                 </button>
               );
             })}
@@ -608,34 +628,53 @@ export function ExploreSection({
                     onClick={() => toggleRegion(chapter.id)}
                     aria-expanded={isExpanded}
                     aria-controls={`panel-${chapter.slug}`}
-                    className="w-full text-left p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 cursor-pointer"
+                    className="w-full text-left p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 cursor-pointer group"
                   >
-                    <div className="max-w-2xl min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
-                        <span className="font-mono font-semibold text-[#E5A93B]">
-                          {chapter.chapterNumber}. {getRegionLabel(chapter.id, lang)}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{chapter.subtitle}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {t.explore.regionSpotsCount(chapterSpots.length)}
+                    <div className="flex items-start sm:items-center gap-4 max-w-3xl min-w-0">
+                      <div className="relative h-20 w-28 sm:h-24 sm:w-36 rounded-xl overflow-hidden border border-[#254438] bg-[#07110E] shrink-0">
+                        <img
+                          src={REGION_PREVIEW_IMAGES[chapter.id]}
+                          alt={`${chapter.title} — Bali`}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-500 ease-settle group-hover:scale-105"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#07110E]/75 via-transparent to-transparent"
+                        />
+                        <span className="absolute bottom-1.5 left-2 font-mono text-[10px] font-bold text-[#E5A93B]">
+                          {chapter.chapterNumber}
                         </span>
                       </div>
 
-                      <h3
-                        id={`heading-${chapter.slug}`}
-                        className="mt-1.5 font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F3F5F2]"
-                      >
-                        {chapter.title}
-                      </h3>
-                      <p
-                        className={`mt-1.5 text-sm leading-relaxed text-[#B5C4BC] ${
-                          isExpanded ? '' : 'line-clamp-1'
-                        }`}
-                      >
-                        {chapter.overview}
-                      </p>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
+                          <span className="font-mono font-semibold text-[#E5A93B]">
+                            {chapter.chapterNumber}. {getRegionLabel(chapter.id, lang)}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{chapter.subtitle}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            {t.explore.regionSpotsCount(chapterSpots.length)}
+                          </span>
+                        </div>
+
+                        <h3
+                          id={`heading-${chapter.slug}`}
+                          className="mt-1 font-display text-lg sm:text-2xl font-bold tracking-tight text-[#F3F5F2] group-hover:text-[#E5A93B] transition-colors"
+                        >
+                          {chapter.title}
+                        </h3>
+                        <p
+                          className={`mt-1 text-xs sm:text-sm leading-relaxed text-[#B5C4BC] ${
+                            isExpanded ? '' : 'line-clamp-2 sm:line-clamp-1'
+                          }`}
+                        >
+                          {chapter.overview}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between lg:justify-end gap-4 shrink-0">

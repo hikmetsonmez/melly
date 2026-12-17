@@ -12,6 +12,7 @@ import type {
 import { REGION_CHAPTERS } from './baliSpots';
 import { getSpotArchivalDetails } from './baliSpotDetails';
 import { BALI_EMERGENCY_CONTACTS, OFFLINE_EMERGENCY_PHRASES } from './emergencyData';
+import { resolveSpotImage } from './spotImages';
 import {
   SPOT_LOCALIZATIONS_PART1_DE,
   SPOT_LOCALIZATIONS_PART1_EN,
@@ -33,12 +34,15 @@ const SPOT_LOCALE_DE: Record<string, SpotLocaleEntry> = {
 };
 
 export function localizeSpot(spot: BaliSpot, lang: AppLanguage): BaliSpot {
-  if (lang === 'tr' || spot.isCustom) return spot;
+  const resolvedImageUrl = resolveSpotImage(spot).primaryUrl;
+  const spotWithImage = spot.imageUrl ? spot : { ...spot, imageUrl: resolvedImageUrl };
+
+  if (lang === 'tr' || spot.isCustom) return spotWithImage;
   const entry = lang === 'de' ? SPOT_LOCALE_DE[spot.id] : SPOT_LOCALE_EN[spot.id];
-  if (!entry) return spot;
+  if (!entry) return spotWithImage;
 
   return {
-    ...spot,
+    ...spotWithImage,
     name: entry.name,
     shortDescription: entry.shortDescription,
     description: entry.description,

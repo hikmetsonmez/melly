@@ -10,6 +10,7 @@ import { getGoogleMapsSpotUrl } from '../data/baliSpots';
 import { useLanguage } from '../i18n/LanguageContext';
 import { formatCoords, getCategoryLabel, getRegionLabel } from '../i18n/translations';
 import type { BaliSpot, VisitedRecord } from '../types/bali';
+import { SpotThumb } from './SpotMedia';
 
 interface VisitedSectionProps {
   spots: BaliSpot[];
@@ -159,32 +160,44 @@ export function VisitedSection({
                 >
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
                     <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
-                        <span className="text-[#E5A93B] font-medium">
-                          {getRegionLabel(spot.region, lang)}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{getCategoryLabel(spot.category, lang)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">
-                          {formatCoords(spot.lat, spot.lng, lang)}
-                        </span>
-                      </div>
+                      <div className="flex items-start gap-4">
+                        <button
+                          type="button"
+                          onClick={() => onOpenSpotDetail(spot.id)}
+                          aria-label={spot.name}
+                          className="shrink-0 cursor-pointer"
+                        >
+                          <SpotThumb spot={spot} className="h-16 w-24 sm:h-20 sm:w-28 rounded-xl" />
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
+                            <span className="text-[#E5A93B] font-medium">
+                              {getRegionLabel(spot.region, lang)}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{getCategoryLabel(spot.category, lang)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">
+                              {formatCoords(spot.lat, spot.lng, lang)}
+                            </span>
+                          </div>
 
-                      <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                        <h2 className="font-display text-xl font-bold text-[#F3F5F2]">
-                          <button
-                            type="button"
-                            onClick={() => onOpenSpotDetail(spot.id)}
-                            className="text-left inline-flex items-center gap-1.5 hover:text-[#E5A93B] transition-colors cursor-pointer"
-                          >
-                            <span>{spot.name}</span>
-                            <ArrowUpRight className="h-4 w-4 text-[#7F968B]" aria-hidden="true" />
-                          </button>
-                        </h2>
-                      </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-3">
+                            <h2 className="font-display text-xl font-bold text-[#F3F5F2]">
+                              <button
+                                type="button"
+                                onClick={() => onOpenSpotDetail(spot.id)}
+                                className="text-left inline-flex items-center gap-1.5 hover:text-[#E5A93B] transition-colors cursor-pointer"
+                              >
+                                <span>{spot.name}</span>
+                                <ArrowUpRight className="h-4 w-4 text-[#7F968B]" aria-hidden="true" />
+                              </button>
+                            </h2>
+                          </div>
 
-                      <p className="mt-1 text-xs text-[#7F968B]">{spot.indonesianName}</p>
+                          <p className="mt-0.5 text-xs text-[#7F968B]">{spot.indonesianName}</p>
+                        </div>
+                      </div>
 
                       <div className="mt-4 flex flex-wrap items-center gap-5">
                         <label className="flex items-center gap-2 text-xs text-[#A8BEB4]">
@@ -293,31 +306,41 @@ export function VisitedSection({
                   key={spot.id}
                   className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#10231C] transition-colors"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs text-[#8BA398]">
-                      <span className="text-[#E5A93B] font-medium">
-                        {getRegionLabel(spot.region, lang)}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{getCategoryLabel(spot.category, lang)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">
-                        {spot.durationHours} {t.common.hoursShort}
-                      </span>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenSpotDetail(spot.id)}
+                      aria-label={spot.name}
+                      className="shrink-0 cursor-pointer"
+                    >
+                      <SpotThumb spot={spot} className="h-14 w-20 rounded-lg" />
+                    </button>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-[#8BA398]">
+                        <span className="text-[#E5A93B] font-medium">
+                          {getRegionLabel(spot.region, lang)}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{getCategoryLabel(spot.category, lang)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">
+                          {spot.durationHours} {t.common.hoursShort}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 font-display text-base font-bold text-[#F3F5F2]">
+                        <button
+                          type="button"
+                          onClick={() => onOpenSpotDetail(spot.id)}
+                          className="text-left inline-flex items-center gap-1.5 hover:text-[#E5A93B] transition-colors cursor-pointer"
+                        >
+                          <span>{spot.name}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#7F968B]" aria-hidden="true" />
+                        </button>
+                      </h3>
+                      <p className="mt-0.5 text-sm text-[#A8BEB4] truncate max-w-2xl">
+                        {spot.shortDescription}
+                      </p>
                     </div>
-                    <h3 className="mt-1 font-display text-base font-bold text-[#F3F5F2]">
-                      <button
-                        type="button"
-                        onClick={() => onOpenSpotDetail(spot.id)}
-                        className="text-left inline-flex items-center gap-1.5 hover:text-[#E5A93B] transition-colors cursor-pointer"
-                      >
-                        <span>{spot.name}</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-[#7F968B]" aria-hidden="true" />
-                      </button>
-                    </h3>
-                    <p className="mt-0.5 text-sm text-[#A8BEB4] truncate max-w-2xl">
-                      {spot.shortDescription}
-                    </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">

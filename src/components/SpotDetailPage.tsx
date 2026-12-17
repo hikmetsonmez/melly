@@ -431,23 +431,26 @@ export function SpotDetailPage({
                   key={dining.id}
                   type="button"
                   onClick={() => onOpenSpotDetail(dining.id)}
-                  className="text-left rounded-xl border border-[#1E372D] bg-[#091511] hover:border-[#E5A93B]/60 p-4 transition-colors cursor-pointer group"
+                  className="text-left rounded-xl border border-[#1E372D] bg-[#091511] hover:border-[#E5A93B]/60 overflow-hidden transition-colors cursor-pointer group flex flex-col"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#8BA398]">
-                    <span className="text-[#E5A93B] font-semibold">
-                      {getCategoryLabel(dining.category, lang)}
-                    </span>
-                    <span className="font-mono text-[#6EE7B7] tabular-nums">
-                      {distanceKm.toFixed(1)} km
-                    </span>
+                  <SpotMedia spot={dining} aspectClass="aspect-[16/9]" compact />
+                  <div className="p-4 flex-1 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#8BA398]">
+                      <span className="text-[#E5A93B] font-semibold">
+                        {getCategoryLabel(dining.category, lang)}
+                      </span>
+                      <span className="font-mono text-[#6EE7B7] tabular-nums">
+                        {distanceKm.toFixed(1)} km
+                      </span>
+                    </div>
+                    <p className="mt-1.5 font-display text-base font-bold text-[#F3F5F2] group-hover:text-[#E5A93B] transition-colors flex items-center justify-between gap-2">
+                      <span className="truncate">{dining.name}</span>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-[#7F968B] group-hover:text-[#E5A93B]" />
+                    </p>
+                    <p className="mt-1.5 text-xs text-[#9BB2A7] line-clamp-2">
+                      {dining.shortDescription}
+                    </p>
                   </div>
-                  <p className="mt-1.5 font-display text-base font-bold text-[#F3F5F2] group-hover:text-[#E5A93B] transition-colors flex items-center justify-between gap-2">
-                    <span className="truncate">{dining.name}</span>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[#7F968B] group-hover:text-[#E5A93B]" />
-                  </p>
-                  <p className="mt-1.5 text-xs text-[#9BB2A7] line-clamp-2">
-                    {dining.shortDescription}
-                  </p>
                 </button>
               ))}
             </div>
