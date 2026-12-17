@@ -369,6 +369,91 @@ function findCuratedPhrase(
   };
 }
 
+function syllabifyWord(word: string): string[] {
+  const clean = word.toLowerCase();
+  if (clean.length <= 3) return [clean];
+  // Match Indonesian/Balinese CV / CVC / V syllable patterns
+  const matches = clean.match(/[^aeiou]*(?:ng|ny|sy|kh)?[aeiou]+(?:(?:ng|ny|sy|kh)(?![aeiou])|[^aeiou](?![aeiou]))?/gi);
+  if (!matches || matches.length === 0) return [clean];
+  return matches.filter(Boolean);
+}
+
+function transcribeSyllableForReader(syllable: string, readerLang: AppLang): string {
+  let s = syllable.toLowerCase();
+  // Indonesian & Balinese phonetic rules:
+  // 'c' is always pronounced 'ch' (TR: 'ç', DE: 'tsch', EN: 'ch')
+  // 'j' is pronounced like English 'j' (TR: 'c', DE: 'dsch', EN: 'j')
+  // 'sy' is 'sh' (TR: 'ş', DE: 'sch', EN: 'sh')
+  // 'ny' is palatal 'ny'
+  // 'u' is 'oo' in EN, 'u' in TR/DE
+  // 'i' is 'ee' in EN, 'i' in TR/DE
+  if (readerLang === 'tr') {
+    s = s
+      .replace(/sy/g, 'ş')
+      .replace(/c/g, 'ç')
+      .replace(/j/g, 'c')
+      .replace(/w/g, 'v');
+    return s;
+  }
+  if (readerLang === 'de') {
+    s = s
+      .replace(/sy/g, 'sch')
+      .replace(/c/g, 'tsch')
+      .replace(/j/g, 'dsch')
+      .replace(/y/g, 'j');
+    return s;
+  }
+  // English phonetic approximation
+  s = s
+    .replace(/sy/g, 'sh')
+    .replace(/c/g, 'ch')
+    .replace(/ai/g, 'eye')
+    .replace(/au/g, 'ow')
+    .replace(/u/g, 'oo')
+    .replace(/i/g, 'ee');
+  return s;
+}
+
+/**
+ * Generates an easy-to-read syllable-by-syllable pronunciation guide for
+ * Indonesian / Balinese (or any Latin-script translation) tailored to how
+ * English, German, or Turkish speakers read letters.
+ */
+export function buildPhoneticGuide(
+  translatedText: string,
+  targetLang: string,
+  readerLang: AppLang,
+): string {
+  const cleaned = translatedText.trim();
+  if (!cleaned) return '';
+
+  // For non-Latin scripts (ja/ko/zh), only return when non-empty Latin text exists
+  if (['ja', 'ko', 'zh'].includes(targetLang) && !/[a-zA-Z]/.test(cleaned)) {
+    return '';
+  }
+
+  const tokens = cleaned.split(/\s+/);
+  const formatted = tokens.map((token) => {
+    const match = token.match(/^([^a-zA-ZÀ-ÿ]*)([a-zA-ZÀ-ÿ'-]+)([^a-zA-ZÀ-ÿ]*)$/);
+    if (!match) return token;
+    const [, lead, core, trail] = match;
+    if (core.length <= 2) {
+      return `${lead}${transcribeSyllableForReader(core, readerLang)}${trail}`;
+    }
+    const rawSyllables = syllabifyWord(core);
+    const stressIdx = rawSyllables.length >= 2 ? rawSyllables.length - 2 : 0;
+    const rendered = rawSyllables.map((syl, idx) => {
+      const mapped = transcribeSyllableForReader(syl, readerLang);
+      return idx === stressIdx && rawSyllables.length >= 2
+        ? mapped.toLocaleUpperCase(readerLang === 'tr' ? 'tr' : readerLang === 'de' ? 'de' : 'en')
+        : mapped;
+    });
+    return `${lead}${rendered.join('-')}${trail}`;
+  });
+
+  return formatted.join(' ');
+}
+
 function mapToMyMemoryCode(code: string): string {
   switch (code) {
     case 'ban':
@@ -415,7 +500,7 @@ async function fetchPublicTranslationFallback(
   if (srcCode === tgtCode) {
     return {
       translatedText: text,
-      phoneticGuide: '',
+      phoneticGuide: buildPhoneticGuide(text, targetLang, uiLang),
       literalMeaning: '',
       politenessLevel: politenessLabel,
       localAlternate: '',
@@ -439,7 +524,7 @@ async function fetchPublicTranslationFallback(
 
   return {
     translatedText: translated,
-    phoneticGuide: '',
+    phoneticGuide: buildPhoneticGuide(translated, targetLang, uiLang),
     literalMeaning: '',
     politenessLevel: politenessLabel,
     localAlternate: targetLang === 'ban' ? 'Om Swastiastu / Matur suksma' : '',
@@ -490,7 +575,12 @@ export async function translateBaliResilient({
 
     const parsed = await parseJsonResponse<TranslationResult & { error?: string }>(res);
     if (parsed.ok && parsed.isJson && parsed.data?.translatedText) {
-      return parsed.data;
+      return {
+        ...parsed.data,
+        phoneticGuide:
+          parsed.data.phoneticGuide?.trim() ||
+          buildPhoneticGuide(parsed.data.translatedText, targetLang, uiLang),
+      };
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -501,7 +591,12 @@ export async function translateBaliResilient({
 
   const curated = findCuratedPhrase(cleaned, targetLang, uiLang);
   if (curated) {
-    return curated;
+    return {
+      ...curated,
+      phoneticGuide:
+        curated.phoneticGuide?.trim() ||
+        buildPhoneticGuide(curated.translatedText, targetLang, uiLang),
+    };
   }
 
   try {

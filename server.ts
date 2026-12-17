@@ -759,6 +759,7 @@ async function startServer() {
       const body = req.body as Record<string, unknown>;
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       const lang = typeof body.lang === 'string' ? body.lang : 'id';
+      const speed = body.speed === 'slow' ? 'slow' : 'normal';
 
       if (!text) {
         res.status(400).json({ error: 'Text is required for pronunciation playback.' });
@@ -775,6 +776,10 @@ async function startServer() {
       }
 
       const langInfo = SUPPORTED_LANGUAGES[lang] ?? SUPPORTED_LANGUAGES.id;
+      const speechStyle =
+        speed === 'slow'
+          ? 'Slow, super-clear, syllable-by-syllable articulated pronunciation for language learners'
+          : 'Clear, warm, natural pronunciation at a steady pace for travelers';
 
       const interaction = await audioAi.interactions.create({
         model: 'gemini-3.8-flash-lite-tts',
@@ -785,7 +790,7 @@ async function startServer() {
             annotations: [
               {
                 type: 'speech_metadata',
-                style: 'Clear, warm, natural pronunciation at a steady pace for travelers',
+                style: speechStyle,
               },
             ],
           },

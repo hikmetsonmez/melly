@@ -13,7 +13,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import type { AppLanguage } from '../i18n/types';
 import type { SavedTranslation, TranslationResult } from '../types/bali';
 import { translateBaliResilient } from '../utils/baliTranslate';
-import { speakWithGeminiOrFallback } from '../utils/speech';
+import { speakWithGeminiOrFallback, type SpeechSpeed } from '../utils/speech';
 
 interface TranslatorSectionProps {
   savedTranslations: SavedTranslation[];
@@ -187,10 +187,10 @@ export function TranslatorSection({
     }
   };
 
-  const handleSpeak = async (text: string, langCode: string) => {
+  const handleSpeak = async (text: string, langCode: string, speed: SpeechSpeed = 'normal') => {
     setIsSpeaking(true);
     try {
-      await speakWithGeminiOrFallback(text, langCode);
+      await speakWithGeminiOrFallback(text, langCode, false, speed);
     } finally {
       setIsSpeaking(false);
     }
@@ -437,12 +437,22 @@ export function TranslatorSection({
                 <div className="pt-3 border-t border-[#1A3128] flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleSpeak(result.translatedText, targetLang)}
+                    onClick={() => void handleSpeak(result.translatedText, targetLang, 'normal')}
                     disabled={isSpeaking}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isSpeaking ? t.common.speaking : t.common.listen}</span>
+                    <span>{isSpeaking ? t.common.speaking : t.commandDeck.speakNormal}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleSpeak(result.translatedText, targetLang, 'slow')}
+                    disabled={isSpeaking}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#6EE7B7] bg-[#0B1C16] border border-[#224638] hover:bg-[#132B22] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.commandDeck.speakSlow}</span>
                   </button>
 
                   <button

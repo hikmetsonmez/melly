@@ -102,6 +102,11 @@ export interface UiTranslationSchema {
     visitedJournalBtn: string;
     openPlannerBtn: string;
     translateError: string;
+    speakNormal: string;
+    speakSlow: string;
+    speakingNow: string;
+    pronunciationGuideTitle: (targetLabel: string) => string;
+    tipSectionTitle: string;
   };
   weather: {
     title: string;
@@ -179,6 +184,13 @@ export interface UiTranslationSchema {
     customBestTime: string;
     customEtiquette: string;
     customPhraseMeaning: (name: string) => string;
+    openRegionBtn: string;
+    closeRegionBtn: string;
+    regionSpotsCount: (count: number) => string;
+    scrollRegionsLeftAria: string;
+    scrollRegionsRightAria: string;
+    regionDirectoryTitle: string;
+    regionDirectoryHint: string;
   };
   spotDetail: {
     backToAll: string;
@@ -215,6 +227,12 @@ export interface UiTranslationSchema {
     mapSubtitle: string;
     mapFallbackText: string;
     openSpotPage: string;
+    mapViewRoad: string;
+    mapViewSatellite: string;
+    expandMap: string;
+    collapseMap: string;
+    pinnedLiveLabel: string;
+    focusOnMainSpot: string;
   };
   studio: {
     kickerPrefix: string;
@@ -511,6 +529,11 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       visitedJournalBtn: 'Visited Journal',
       openPlannerBtn: 'Open Planner',
       translateError: 'Could not translate phrase.',
+      speakNormal: 'Listen',
+      speakSlow: 'Slow',
+      speakingNow: 'Speaking…',
+      pronunciationGuideTitle: (langLabel) => `${langLabel} Pronunciation`,
+      tipSectionTitle: 'Pronunciation & Local Tip',
     },
     weather: {
       title: 'Bali Weather & Surf',
@@ -589,6 +612,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       customBestTime: 'Flexible',
       customEtiquette: 'Check local opening hours and dress respectfully when visiting temples.',
       customPhraseMeaning: (name) => `Please take me to ${name}.`,
+      openRegionBtn: 'Open Region',
+      closeRegionBtn: 'Collapse',
+      regionSpotsCount: (n) => `${n} places`,
+      scrollRegionsLeftAria: 'Scroll regions left',
+      scrollRegionsRightAria: 'Scroll regions right',
+      regionDirectoryTitle: 'Bali Regions Directory',
+      regionDirectoryHint: 'Tap any region category below to open its curated places.',
     },
     spotDetail: {
       backToAll: 'Back to All Bali Destinations',
@@ -625,6 +655,12 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       mapSubtitle: 'Amber pin marks this destination; emerald pins mark the closest restaurants, temples, and stops.',
       mapFallbackText: 'Interactive map could not load right now. Use the button below to open this spot directly in Google Maps.',
       openSpotPage: 'Open Destination Page',
+      mapViewRoad: 'Map',
+      mapViewSatellite: 'Satellite',
+      expandMap: 'Expand',
+      collapseMap: 'Close Fullscreen',
+      pinnedLiveLabel: 'Pinned live on Google Maps',
+      focusOnMainSpot: 'Center on this spot',
     },
     studio: {
       kickerPrefix: 'Creative Bali Studio',
@@ -950,6 +986,11 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       visitedJournalBtn: 'Besucht-Tagebuch',
       openPlannerBtn: 'Planer öffnen',
       translateError: 'Übersetzung fehlgeschlagen.',
+      speakNormal: 'Anhören',
+      speakSlow: 'Langsam',
+      speakingNow: 'Spricht…',
+      pronunciationGuideTitle: (langLabel) => `${langLabel} Aussprache`,
+      tipSectionTitle: 'Aussprache & Lokaler Tipp',
     },
     weather: {
       title: 'Bali Wetter & Surf',
@@ -1028,6 +1069,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       customBestTime: 'Flexibel',
       customEtiquette: 'Öffnungszeiten vorab prüfen und Tempel respektvoll gekleidet besuchen.',
       customPhraseMeaning: (name) => `Bitte bringen Sie mich nach ${name}.`,
+      openRegionBtn: 'Region öffnen',
+      closeRegionBtn: 'Einklappen',
+      regionSpotsCount: (n) => `${n} Orte`,
+      scrollRegionsLeftAria: 'Regionen nach links scrollen',
+      scrollRegionsRightAria: 'Regionen nach rechts scrollen',
+      regionDirectoryTitle: 'Bali-Regionen im Überblick',
+      regionDirectoryHint: 'Tippe auf eine Region, um alle dazugehörigen Orte anzuzeigen.',
     },
     spotDetail: {
       backToAll: 'Zurück zu allen Bali-Orten',
@@ -1064,6 +1112,12 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       mapSubtitle: 'Der bernsteinfarbene Pin zeigt diesen Ort; smaragdgrüne Pins markieren nahe Restaurants, Tempel und Stopps.',
       mapFallbackText: 'Die interaktive Karte konnte gerade nicht geladen werden. Öffne den Standort direkt in Google Maps.',
       openSpotPage: 'Ortsseite öffnen',
+      mapViewRoad: 'Karte',
+      mapViewSatellite: 'Satellit',
+      expandMap: 'Vergrößern',
+      collapseMap: 'Vollbild schließen',
+      pinnedLiveLabel: 'Live auf Google Maps markiert',
+      focusOnMainSpot: 'Auf diesen Ort zentrieren',
     },
     studio: {
       kickerPrefix: 'Kreatives Bali-Studio',
@@ -1389,6 +1443,11 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       visitedJournalBtn: 'Ziyaret Günlüğü',
       openPlannerBtn: 'Planlayıcıyı Aç',
       translateError: 'İfade çevrilemedi.',
+      speakNormal: 'Normal',
+      speakSlow: 'Yavaş',
+      speakingNow: 'Okunuyor…',
+      pronunciationGuideTitle: (langLabel) => `${langLabel} Telaffuzu`,
+      tipSectionTitle: 'Telaffuz ve Yerel İpucu',
     },
     weather: {
       title: 'Bali Hava ve Sörf',
@@ -1467,6 +1526,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       customBestTime: 'Esnek',
       customEtiquette: 'Yerel çalışma saatlerini kontrol edin ve tapınak girişlerinde özenli giyinin.',
       customPhraseMeaning: (name) => `Lütfen beni ${name} konumuna götürün.`,
+      openRegionBtn: 'Bölgeyi Aç',
+      closeRegionBtn: 'Kapat',
+      regionSpotsCount: (n) => `${n} mekan`,
+      scrollRegionsLeftAria: 'Bölgeleri sola kaydır',
+      scrollRegionsRightAria: 'Bölgeleri sağa kaydır',
+      regionDirectoryTitle: 'Bali Bölge Kategorileri',
+      regionDirectoryHint: 'Mekanları görmek için dilediğiniz bölge kategorisine dokunun.',
     },
     spotDetail: {
       backToAll: 'Tüm Bali Mekanlarına Dön',
@@ -1503,6 +1569,12 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       mapSubtitle: 'Sarı işaret bu mekanı, zümrüt işaretler ise en yakın restoran, tapınak ve durakları gösterir.',
       mapFallbackText: 'Etkileşimli harita şu an yüklenemedi. Aşağıdaki düğmeden konumu doğrudan Google Maps’te açabilirsiniz.',
       openSpotPage: 'Mekan Sayfasını Aç',
+      mapViewRoad: 'Harita',
+      mapViewSatellite: 'Uydu',
+      expandMap: 'Büyüt',
+      collapseMap: 'Tam Ekranı Kapat',
+      pinnedLiveLabel: 'Google Maps üzerinde canlı işaretli',
+      focusOnMainSpot: 'Bu mekana odakla',
     },
     studio: {
       kickerPrefix: 'Yaratıcı Bali Stüdyosu',

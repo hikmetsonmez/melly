@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Bookmark,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Compass,
   Plus,
@@ -71,7 +74,19 @@ export function ExploreSection({
   const [selectedCategory, setSelectedCategory] = useState<'All' | SpotCategory>('All');
   const [showUnvisitedOnly, setShowUnvisitedOnly] = useState(false);
   const [activeRegionId, setActiveRegionId] = useState<BaliRegion>('Uluwatu');
+  const [expandedRegions, setExpandedRegions] = useState<BaliRegion[]>(['Uluwatu']);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  // Manual horizontal scroll & drag state for the numbered region strip
+  const regionRailRef = useRef<HTMLDivElement | null>(null);
+  const railDragRef = useRef({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    didDrag: false,
+  });
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
 
   // Add custom spot form state
   const [customName, setCustomName] = useState('');
@@ -174,13 +189,72 @@ export function ExploreSection({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAddModalOpen]);
 
+  const updateRailScrollState = useCallback(() => {
+    const el = regionRailRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateRailScrollState();
+    window.addEventListener('resize', updateRailScrollState);
+    return () => window.removeEventListener('resize', updateRailScrollState);
+  }, [updateRailScrollState, lang]);
+
+  const scrollRegionRail = (direction: -1 | 1) => {
+    const el = regionRailRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 260, behavior: 'smooth' });
+  };
+
+  const handleRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = regionRailRef.current;
+    if (!el || e.button !== 0) return;
+    railDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+      didDrag: false,
+    };
+  };
+
+  const handleRailMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = regionRailRef.current;
+    if (!el || !railDragRef.current.active) return;
+    const dx = e.clientX - railDragRef.current.startX;
+    if (Math.abs(dx) > 6) {
+      railDragRef.current.didDrag = true;
+    }
+    if (railDragRef.current.didDrag) {
+      e.preventDefault();
+      el.scrollLeft = railDragRef.current.startScrollLeft - dx;
+    }
+  };
+
+  const handleRailMouseUpOrLeave = () => {
+    railDragRef.current.active = false;
+  };
+
+  const toggleRegion = (regionId: BaliRegion) => {
+    setActiveRegionId(regionId);
+    setExpandedRegions((prev) =>
+      prev.includes(regionId)
+        ? prev.filter((id) => id !== regionId)
+        : [...prev, regionId],
+    );
+  };
+
   const scrollToRegion = (slug: string, regionId: BaliRegion) => {
     setActiveRegionId(regionId);
-    const el = document.getElementById(slug);
-    if (el) {
-      const y = el.getBoundingClientRect().top + window.scrollY - 136;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
+    setExpandedRegions((prev) => (prev.includes(regionId) ? prev : [...prev, regionId]));
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(slug);
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 148;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+    });
   };
 
   const handleCreateCustomSpot = (e: React.FormEvent) => {
@@ -228,9 +302,11 @@ export function ExploreSection({
   const visibleChapters = regionChapters.filter(
     (ch) => (spotsByRegion.get(ch.id)?.length ?? 0) > 0,
   );
+  const isFilterActive =
+    searchQuery.trim().length > 0 || selectedCategory !== 'All' || showUnvisitedOnly;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 min-w-0 max-w-full overflow-x-clip">
       {/* Atmospheric Midnight Jungle Hero */}
       <section className="relative overflow-hidden rounded-3xl border border-[#1E372D] bg-[#0B1914]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
@@ -343,47 +419,86 @@ export function ExploreSection({
         onAddSpotToDay={onAddSpotToDay}
       />
 
-      {/* Sticky Regional Jump Bar & Global Filters */}
+      {/* Sticky Contained Regional Jump Bar & Global Filters */}
       <section
         aria-label={t.explore.filtersAria}
-        className="sticky top-[64px] md:top-16 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3.5 bg-[#07110E]/92 backdrop-blur-md border-y border-[#1A3128] space-y-3"
+        className="sticky top-[64px] md:top-16 z-30 w-full max-w-full overflow-hidden rounded-2xl px-3.5 sm:px-4 py-3.5 bg-[#07110E]/95 backdrop-blur-md border border-[#1A3128] space-y-3 shadow-lg shadow-black/25"
       >
-        {/* Regional Chapter Jump Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-          {regionChapters.map((chapter) => {
-            const counts = totalByRegion[chapter.id];
-            const filteredCount = spotsByRegion.get(chapter.id)?.length ?? 0;
-            const isActive = activeRegionId === chapter.id;
+        {/* Manual Left-Right Swipeable Numbered Region Strip (Zero Overflow) */}
+        <div className="flex items-center gap-1.5 w-full min-w-0">
+          <button
+            type="button"
+            onClick={() => scrollRegionRail(-1)}
+            disabled={!canScrollLeft}
+            aria-label={t.explore.scrollRegionsLeftAria}
+            className="h-9 w-8 rounded-lg bg-[#0D1C17] border border-[#1E372D] hover:border-[#325748] text-[#C8D6CF] hover:text-[#F3F5F2] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-            return (
-              <button
-                key={chapter.id}
-                type="button"
-                onClick={() => scrollToRegion(chapter.slug, chapter.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isActive
-                    ? 'bg-[#E5A93B] text-[#07110E] border-[#E5A93B]'
-                    : 'bg-[#0D1C17] text-[#C8D6CF] border-[#1E372D] hover:border-[#325748] hover:text-[#F3F5F2]'
-                }`}
-              >
-                <span className="font-mono text-[10px] opacity-75">{chapter.chapterNumber}</span>
-                <span>{getRegionLabel(chapter.id, lang)}</span>
-                <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    isActive ? 'text-[#07110E]/80' : 'text-[#7F968B]'
+          <div
+            ref={regionRailRef}
+            onScroll={updateRailScrollState}
+            onMouseDown={handleRailMouseDown}
+            onMouseMove={handleRailMouseMove}
+            onMouseUp={handleRailMouseUpOrLeave}
+            onMouseLeave={handleRailMouseUpOrLeave}
+            className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto scroll-smooth select-none touch-pan-x cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5"
+          >
+            {regionChapters.map((chapter) => {
+              const counts = totalByRegion[chapter.id];
+              const filteredCount = spotsByRegion.get(chapter.id)?.length ?? 0;
+              const isOpen = isFilterActive || expandedRegions.includes(chapter.id);
+              const isActive = activeRegionId === chapter.id;
+
+              return (
+                <button
+                  key={chapter.id}
+                  type="button"
+                  onClick={() => {
+                    if (railDragRef.current.didDrag) {
+                      railDragRef.current.didDrag = false;
+                      return;
+                    }
+                    scrollToRegion(chapter.slug, chapter.id);
+                  }}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-[#E5A93B] text-[#07110E] border-[#E5A93B]'
+                      : isOpen
+                        ? 'bg-[#152B23] text-[#F3F5F2] border-[#2E5445]'
+                        : 'bg-[#0D1C17] text-[#C8D6CF] border-[#1E372D] hover:border-[#325748] hover:text-[#F3F5F2]'
                   }`}
                 >
-                  {filteredCount !== counts.total
-                    ? `${filteredCount}/${counts.total}`
-                    : counts.total}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="font-mono text-[10px] opacity-75">{chapter.chapterNumber}</span>
+                  <span>{getRegionLabel(chapter.id, lang)}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      isActive ? 'text-[#07110E]/80' : 'text-[#7F968B]'
+                    }`}
+                  >
+                    {filteredCount !== counts.total
+                      ? `${filteredCount}/${counts.total}`
+                      : counts.total}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => scrollRegionRail(1)}
+            disabled={!canScrollRight}
+            aria-label={t.explore.scrollRegionsRightAria}
+            className="h-9 w-8 rounded-lg bg-[#0D1C17] border border-[#1E372D] hover:border-[#325748] text-[#C8D6CF] hover:text-[#F3F5F2] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
 
         {/* Search & Category Filter Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 min-w-0">
           <div className="relative lg:w-72 shrink-0">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7F968B]"
@@ -399,7 +514,7 @@ export function ExploreSection({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto flex-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {CATEGORIES.map((cat) => {
               const active = selectedCategory === cat;
               return (
@@ -454,10 +569,20 @@ export function ExploreSection({
           </button>
         </div>
       ) : (
-        <div className="space-y-16">
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 px-1">
+            <div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F3F5F2]">
+                {t.explore.regionDirectoryTitle}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#8BA398]">{t.explore.regionDirectoryHint}</p>
+            </div>
+          </div>
+
           {visibleChapters.map((chapter) => {
             const chapterSpots = spotsByRegion.get(chapter.id) ?? [];
             const regionCounts = totalByRegion[chapter.id];
+            const isExpanded = isFilterActive || expandedRegions.includes(chapter.id);
             const leadSpot =
               chapterSpots.find((s) => s.id === chapter.leadSpotId) ?? chapterSpots[0];
             const restSpots = chapterSpots.filter((s) => s.id !== leadSpot?.id);
@@ -468,12 +593,24 @@ export function ExploreSection({
                 id={chapter.slug}
                 data-region-id={chapter.id}
                 aria-labelledby={`heading-${chapter.slug}`}
-                className="scroll-mt-36 space-y-6"
+                className="scroll-mt-36 space-y-5"
               >
-                {/* Editorial Region Chapter Header */}
-                <div className="rounded-2xl border border-[#1E372D] bg-gradient-to-br from-[#0F211B] via-[#0C1B16] to-[#0A1511] p-6 sm:p-7">
-                  <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-                    <div className="max-w-2xl">
+                {/* Collapsible Editorial Region Category Header */}
+                <div
+                  className={`rounded-2xl border transition-colors bg-gradient-to-br from-[#0F211B] via-[#0C1B16] to-[#0A1511] ${
+                    isExpanded
+                      ? 'border-[#2B4E40]'
+                      : 'border-[#1E372D] hover:border-[#305748]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleRegion(chapter.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={`panel-${chapter.slug}`}
+                    className="w-full text-left p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 cursor-pointer"
+                  >
+                    <div className="max-w-2xl min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">
                         <span className="font-mono font-semibold text-[#E5A93B]">
                           {chapter.chapterNumber}. {getRegionLabel(chapter.id, lang)}
@@ -481,47 +618,82 @@ export function ExploreSection({
                         <span aria-hidden="true">·</span>
                         <span>{chapter.subtitle}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">{chapter.coordinatesLabel}</span>
+                        <span className="font-mono tabular-nums">
+                          {t.explore.regionSpotsCount(chapterSpots.length)}
+                        </span>
                       </div>
 
-                      <h2
+                      <h3
                         id={`heading-${chapter.slug}`}
-                        className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F3F5F2]"
+                        className="mt-1.5 font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F3F5F2]"
                       >
                         {chapter.title}
-                      </h2>
-                      <p className="mt-2 text-sm leading-relaxed text-[#B5C4BC]">
+                      </h3>
+                      <p
+                        className={`mt-1.5 text-sm leading-relaxed text-[#B5C4BC] ${
+                          isExpanded ? '' : 'line-clamp-1'
+                        }`}
+                      >
                         {chapter.overview}
                       </p>
                     </div>
 
-                    <div className="lg:text-right shrink-0 space-y-1">
-                      <p className="font-mono text-sm font-semibold text-[#6EE7B7] tabular-nums">
-                        {regionCounts.visitedCount} / {regionCounts.total}{' '}
-                        {t.explore.visitedCountSuffix}
-                      </p>
-                      <p className="text-xs text-[#8BA398]">{chapter.bestWindow}</p>
-                    </div>
-                  </div>
+                    <div className="flex items-center justify-between lg:justify-end gap-4 shrink-0">
+                      <div className="lg:text-right space-y-0.5">
+                        <p className="font-mono text-xs sm:text-sm font-semibold text-[#6EE7B7] tabular-nums">
+                          {regionCounts.visitedCount} / {regionCounts.total}{' '}
+                          {t.explore.visitedCountSuffix}
+                        </p>
+                        <p className="text-[11px] text-[#8BA398]">{chapter.bestWindow}</p>
+                      </div>
 
-                  <div className="mt-5 pt-4 border-t border-[#1A3128] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#9BB2A7]">
-                    <p className="flex items-start sm:items-center gap-2">
-                      <Compass
-                        className="h-3.5 w-3.5 text-[#E5A93B] shrink-0 mt-0.5 sm:mt-0"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        <strong className="text-[#F3F5F2] font-medium">
-                          {t.explore.transportLabel}
-                        </strong>{' '}
-                        {chapter.transportTip}
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                          isExpanded
+                            ? 'bg-[#173027] text-[#E5A93B] border-[#2C5344]'
+                            : 'bg-[#07110E] text-[#D6E1DB] border-[#234135]'
+                        }`}
+                      >
+                        <span>
+                          {isExpanded ? t.explore.closeRegionBtn : t.explore.openRegionBtn}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 transition-transform duration-200 ${
+                            isExpanded ? 'rotate-180 text-[#E5A93B]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
                       </span>
-                    </p>
-                  </div>
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="px-5 sm:px-6 pb-5 pt-3 border-t border-[#1A3128] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#9BB2A7]">
+                      <p className="flex items-start sm:items-center gap-2">
+                        <Compass
+                          className="h-3.5 w-3.5 text-[#E5A93B] shrink-0 mt-0.5 sm:mt-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <strong className="text-[#F3F5F2] font-medium">
+                            {t.explore.transportLabel}
+                          </strong>{' '}
+                          {chapter.transportTip}
+                        </span>
+                      </p>
+                      <span className="font-mono text-[11px] text-[#7F968B] tabular-nums shrink-0">
+                        {chapter.coordinatesLabel}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
-                {/* Asymmetric Regional Spots Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {/* Asymmetric Regional Spots Grid — Rendered Only When Region Is Expanded */}
+                {isExpanded && (
+                <div
+                  id={`panel-${chapter.slug}`}
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-4"
+                >
                   {leadSpot && (
                     <article className="group md:col-span-2 overflow-hidden rounded-2xl border border-[#244236] bg-[#0D1C17] hover:border-[#E5A93B]/60 transition-colors grid grid-cols-1 sm:grid-cols-12">
                       <button
@@ -763,6 +935,7 @@ export function ExploreSection({
                     );
                   })}
                 </div>
+                )}
               </section>
             );
           })}

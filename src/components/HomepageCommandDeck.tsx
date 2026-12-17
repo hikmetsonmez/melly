@@ -20,7 +20,7 @@ import type {
   VisitedRecord,
 } from '../types/bali';
 import { translateBaliResilient } from '../utils/baliTranslate';
-import { speakWithGeminiOrFallback } from '../utils/speech';
+import { speakWithGeminiOrFallback, type SpeechSpeed } from '../utils/speech';
 import { BaliWeatherSurfWidget } from './BaliWeatherSurfWidget';
 
 interface HomepageCommandDeckProps {
@@ -56,7 +56,7 @@ export function HomepageCommandDeck({
   const [quickResult, setQuickResult] = useState<TranslationResult | null>(null);
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
+  const [speakingMode, setSpeakingMode] = useState<SpeechSpeed | null>(null);
   const translateAbortRef = useRef<AbortController | null>(null);
 
   // 2. Bali Currency Converter (Default: USD) + Live WITA Clock
@@ -232,13 +232,13 @@ export function HomepageCommandDeck({
     }
   };
 
-  const handleQuickSpeak = async () => {
-    if (!quickResult?.translatedText) return;
-    setSpeaking(true);
+  const handleQuickSpeak = async (speed: SpeechSpeed = 'normal') => {
+    if (!quickResult?.translatedText || speakingMode) return;
+    setSpeakingMode(speed);
     try {
-      await speakWithGeminiOrFallback(quickResult.translatedText, quickTargetLang);
+      await speakWithGeminiOrFallback(quickResult.translatedText, quickTargetLang, false, speed);
     } finally {
-      setSpeaking(false);
+      setSpeakingMode(null);
     }
   };
 
@@ -305,27 +305,77 @@ export function HomepageCommandDeck({
           {quickError && <p className="mt-3 text-xs text-[#FCA5A5]">{quickError}</p>}
 
           {quickResult ? (
-            <div className="mt-4 pt-3.5 border-t border-[#1A3128] space-y-1.5">
-              <div className="flex items-start justify-between gap-2">
+            <div className="mt-4 pt-3.5 border-t border-[#1A3128] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                 <p className="font-display text-lg font-bold text-[#F3F5F2] leading-snug">
                   {quickResult.translatedText}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void handleQuickSpeak()}
-                  disabled={speaking}
-                  aria-label={t.common.listen}
-                  className="p-2 rounded-lg bg-[#152B23] hover:bg-[#1E3B30] text-[#E5A93B] shrink-0 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <Volume2 className="h-4 w-4" />
-                </button>
+                <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickSpeak('normal')}
+                    disabled={speakingMode !== null}
+                    aria-label={`${t.common.listen} (${t.commandDeck.speakNormal})`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                      speakingMode === 'normal'
+                        ? 'bg-[#E5A93B] text-[#07110E] border-[#E5A93B]'
+                        : 'bg-[#152B23] hover:bg-[#1E3B30] text-[#E5A93B] border-[#25473A]'
+                    }`}
+                  >
+                    <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {speakingMode === 'normal'
+                        ? t.commandDeck.speakingNow
+                        : t.commandDeck.speakNormal}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleQuickSpeak('slow')}
+                    disabled={speakingMode !== null}
+                    aria-label={`${t.common.listen} (${t.commandDeck.speakSlow})`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                      speakingMode === 'slow'
+                        ? 'bg-[#10B981] text-[#05120D] border-[#10B981]'
+                        : 'bg-[#091511] hover:bg-[#152B23] text-[#6EE7B7] border-[#214235]'
+                    }`}
+                  >
+                    <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {speakingMode === 'slow'
+                        ? t.commandDeck.speakingNow
+                        : t.commandDeck.speakSlow}
+                    </span>
+                  </button>
+                </div>
               </div>
-              {quickResult.phoneticGuide && (
-                <p className="font-mono text-xs text-[#6EE7B7]">{quickResult.phoneticGuide}</p>
-              )}
-              {quickResult.culturalTip && (
-                <p className="text-xs text-[#9BB2A7] line-clamp-2">{quickResult.culturalTip}</p>
-              )}
+
+              {/* Explanation & Target-Language Pronunciation Tip Box */}
+              <div className="rounded-xl border border-[#1B342A] bg-[#08130F] p-3 space-y-2">
+                <p className="text-[11px] font-semibold text-[#E5A93B]">
+                  {t.commandDeck.tipSectionTitle}
+                </p>
+                {quickResult.phoneticGuide && (
+                  <div className="text-xs leading-relaxed">
+                    <span className="text-[#8BA398] font-medium">
+                      {t.commandDeck.pronunciationGuideTitle(
+                        quickTargetLang === 'ban'
+                          ? t.commandDeck.balinese
+                          : t.commandDeck.indonesian,
+                      )}
+                      :{' '}
+                    </span>
+                    <span className="font-mono font-semibold text-[#6EE7B7]">
+                      {quickResult.phoneticGuide}
+                    </span>
+                  </div>
+                )}
+                {quickResult.culturalTip && (
+                  <p className="text-xs text-[#A8BEB4] leading-relaxed">
+                    {quickResult.culturalTip}
+                  </p>
+                )}
+              </div>
             </div>
           ) : (
             <div className="mt-3.5 flex flex-wrap gap-1.5">
