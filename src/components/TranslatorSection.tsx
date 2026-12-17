@@ -12,6 +12,7 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import type { AppLanguage } from '../i18n/types';
 import type { SavedTranslation, TranslationResult } from '../types/bali';
+import { translateBaliResilient } from '../utils/baliTranslate';
 import { speakWithGeminiOrFallback } from '../utils/speech';
 
 interface TranslatorSectionProps {
@@ -134,30 +135,25 @@ export function TranslatorSection({
       setErrorMessage(null);
 
       try {
-        const res = await fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: cleaned,
-            sourceLang: src,
-            targetLang: tgt,
-            uiLang: lang,
-            tone: reg,
-          }),
+        const data = await translateBaliResilient({
+          text: cleaned,
+          sourceLang: src,
+          targetLang: tgt,
+          uiLang: lang,
+          tone: reg,
           signal: controller.signal,
+          fallbackErrorMessage: t.translator.errorFallback,
         });
-
-        const data = (await res.json()) as TranslationResult & { error?: string };
-        if (!res.ok) {
-          throw new Error(data.error || t.translator.errorFallback);
+        if (abortControllerRef.current === controller) {
+          setResult(data);
         }
-
-        setResult(data);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
         }
-        setErrorMessage(err instanceof Error ? err.message : t.translator.errorFallback);
+        if (abortControllerRef.current === controller) {
+          setErrorMessage(t.translator.errorFallback);
+        }
       } finally {
         if (abortControllerRef.current === controller) {
           setIsTranslating(false);

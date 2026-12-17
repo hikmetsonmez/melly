@@ -13,40 +13,11 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { getRegionLabel } from '../i18n/translations';
 import type { BaliRegion } from '../types/bali';
-
-type ConditionZoneId = 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida' | 'amed';
-
-interface BaliConditionsResponse {
-  zoneId: ConditionZoneId;
-  label: string;
-  regionName: BaliRegion;
-  spotFocus: string;
-  isCoastal: boolean;
-  updatedAt: string;
-  weather: {
-    temperatureC: number | null;
-    feelsLikeC: number | null;
-    humidityPct: number | null;
-    precipitationMm: number;
-    conditionLabel: string;
-    conditionIcon: 'sun' | 'partly' | 'cloud' | 'rain' | 'storm';
-    windSpeedKmh: number | null;
-    windCompass: string;
-    uvIndexMax: number | null;
-    sunrise: string;
-    sunset: string;
-  };
-  surf: {
-    waveHeightM: number | null;
-    waveHeightFt: number | null;
-    swellPeriodS: number | null;
-    swellCompass: string;
-    seaTempC: number | null;
-    rating: string;
-    tone: 'good' | 'fair' | 'caution' | 'inland';
-    advisory: string;
-  };
-}
+import {
+  fetchBaliConditionsResilient,
+  type BaliConditionsResponse,
+  type ConditionZoneId,
+} from '../utils/baliConditions';
 
 const ZONES: Array<{ id: ConditionZoneId; label: string; regionName: BaliRegion }> = [
   { id: 'uluwatu', label: 'Uluwatu', regionName: 'Uluwatu' },
@@ -114,14 +85,13 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
       setError(null);
 
       try {
-        const url = `/api/bali-conditions?zone=${encodeURIComponent(targetZone)}&lang=${encodeURIComponent(lang)}${
-          forceRefresh ? '&refresh=1' : ''
-        }`;
-        const res = await fetch(url, { signal: controller.signal });
-        const json = (await res.json()) as BaliConditionsResponse & { error?: string };
-        if (!res.ok) {
-          throw new Error(json.error || t.weather.fetchError);
-        }
+        const json = await fetchBaliConditionsResilient(
+          targetZone,
+          lang,
+          forceRefresh,
+          controller.signal,
+          t.weather.fetchError,
+        );
         cacheRef.current[cacheKey] = json;
         if (abortControllerRef.current === controller) {
           setData(json);
@@ -131,7 +101,7 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
           return;
         }
         if (abortControllerRef.current === controller) {
-          setError(err instanceof Error ? err.message : t.weather.fetchError);
+          setError(t.weather.fetchError);
         }
       } finally {
         if (abortControllerRef.current === controller) {

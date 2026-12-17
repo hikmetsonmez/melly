@@ -19,6 +19,7 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { getCategoryLabel, getRegionLabel } from '../i18n/translations';
 import type { BaliSpot } from '../types/bali';
+import { parseJsonResponse } from '../utils/safeJson';
 
 interface SpotAiCreativeStudioProps {
   spot: BaliSpot;
@@ -263,11 +264,11 @@ export function SpotAiCreativeStudio({ spot }: SpotAiCreativeStudioProps) {
           aspectRatio: textVideoRatio,
         }),
       });
-      const data = (await res.json()) as { videoDataUrl?: string; error?: string };
-      if (!res.ok || !data.videoDataUrl) {
-        throw new Error(data.error || t.studio.videoError);
+      const parsed = await parseJsonResponse<{ videoDataUrl?: string; error?: string }>(res);
+      if (!parsed.ok || !parsed.isJson || !parsed.data?.videoDataUrl) {
+        throw new Error(parsed.data?.error || t.studio.videoError);
       }
-      setTextVideoUrl(data.videoDataUrl);
+      setTextVideoUrl(parsed.data.videoDataUrl);
     } catch (err) {
       setTextVideoError(err instanceof Error ? err.message : t.studio.videoError);
     } finally {
@@ -315,11 +316,11 @@ export function SpotAiCreativeStudio({ spot }: SpotAiCreativeStudioProps) {
           imageMimeType: uploadedMime,
         }),
       });
-      const data = (await res.json()) as { videoDataUrl?: string; error?: string };
-      if (!res.ok || !data.videoDataUrl) {
-        throw new Error(data.error || t.studio.imgVideoError);
+      const parsed = await parseJsonResponse<{ videoDataUrl?: string; error?: string }>(res);
+      if (!parsed.ok || !parsed.isJson || !parsed.data?.videoDataUrl) {
+        throw new Error(parsed.data?.error || t.studio.imgVideoError);
       }
-      setImgVideoUrl(data.videoDataUrl);
+      setImgVideoUrl(parsed.data.videoDataUrl);
     } catch (err) {
       setImgVideoError(err instanceof Error ? err.message : t.studio.imgVideoError);
     } finally {
@@ -340,16 +341,16 @@ export function SpotAiCreativeStudio({ spot }: SpotAiCreativeStudioProps) {
           length: musicLength,
         }),
       });
-      const data = (await res.json()) as {
+      const parsed = await parseJsonResponse<{
         audioDataUrl?: string;
         lyrics?: string;
         error?: string;
-      };
-      if (!res.ok || !data.audioDataUrl) {
-        throw new Error(data.error || t.studio.musicError);
+      }>(res);
+      if (!parsed.ok || !parsed.isJson || !parsed.data?.audioDataUrl) {
+        throw new Error(parsed.data?.error || t.studio.musicError);
       }
-      setMusicUrl(data.audioDataUrl);
-      setMusicLyrics(data.lyrics ?? '');
+      setMusicUrl(parsed.data.audioDataUrl);
+      setMusicLyrics(parsed.data.lyrics ?? '');
     } catch (err) {
       setMusicError(err instanceof Error ? err.message : t.studio.musicError);
     } finally {
@@ -367,11 +368,11 @@ export function SpotAiCreativeStudio({ spot }: SpotAiCreativeStudioProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: svgPrompt.trim() }),
       });
-      const data = (await res.json()) as { svg?: string; error?: string };
-      if (!res.ok || !data.svg) {
-        throw new Error(data.error || t.studio.svgError);
+      const parsed = await parseJsonResponse<{ svg?: string; error?: string }>(res);
+      if (!parsed.ok || !parsed.isJson || !parsed.data?.svg) {
+        throw new Error(parsed.data?.error || t.studio.svgError);
       }
-      const cleanSvg = DOMPurify.sanitize(data.svg, { USE_PROFILES: { svg: true } });
+      const cleanSvg = DOMPurify.sanitize(parsed.data.svg, { USE_PROFILES: { svg: true } });
       const layerPrefix = lang === 'tr' ? 'Katman' : lang === 'de' ? 'Ebene' : 'Layer';
       const { layers, texts } = parseSanitizedSvgMetadata(cleanSvg, layerPrefix);
       setRawSanitizedSvg(cleanSvg);

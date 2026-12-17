@@ -623,6 +623,11 @@ async function startServer() {
       res.setHeader('Cache-Control', 'public, max-age=300');
       res.json(payload);
     } catch {
+      if (cached) {
+        res.setHeader('Cache-Control', 'public, max-age=120');
+        res.json(cached.payload);
+        return;
+      }
       res.status(503).json({
         error:
           lang === 'tr'
@@ -1202,6 +1207,10 @@ async function startServer() {
       const { status, message } = extractApiError(err);
       res.status(status).json({ error: message });
     }
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   if (process.env.NODE_ENV !== 'production') {

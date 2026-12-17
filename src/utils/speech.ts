@@ -1,3 +1,5 @@
+import { parseJsonResponse } from './safeJson';
+
 const LANG_TO_SPEECH_LOCALE: Record<string, string> = {
   en: 'en-US',
   id: 'id-ID',
@@ -59,16 +61,12 @@ export async function speakWithGeminiOrFallback(
       body: JSON.stringify({ text, lang }),
     });
 
-    if (!res.ok) {
+    const parsed = await parseJsonResponse<{ audioBase64?: string; mimeType?: string }>(res);
+    if (!parsed.ok || !parsed.data?.audioBase64) {
       await speakOffline(text, lang);
       return 'offline';
     }
-
-    const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
-    if (!data.audioBase64) {
-      await speakOffline(text, lang);
-      return 'offline';
-    }
+    const data = parsed.data;
 
     const mime = data.mimeType || 'audio/wav';
     const audio = new Audio(`data:${mime};base64,${data.audioBase64}`);

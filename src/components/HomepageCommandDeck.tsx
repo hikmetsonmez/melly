@@ -19,6 +19,7 @@ import type {
   TranslationResult,
   VisitedRecord,
 } from '../types/bali';
+import { translateBaliResilient } from '../utils/baliTranslate';
 import { speakWithGeminiOrFallback } from '../utils/speech';
 import { BaliWeatherSurfWidget } from './BaliWeatherSurfWidget';
 
@@ -192,20 +193,15 @@ export function HomepageCommandDeck({
     setQuickLoading(true);
     setQuickError(null);
     try {
-      const res = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text,
-          sourceLang: lang,
-          targetLang,
-          uiLang: lang,
-          tone: 'polite',
-        }),
+      const data = await translateBaliResilient({
+        text,
+        sourceLang: lang,
+        targetLang,
+        uiLang: lang,
+        tone: 'polite',
         signal: controller.signal,
+        fallbackErrorMessage: t.commandDeck.translateError,
       });
-      const data = (await res.json()) as TranslationResult & { error?: string };
-      if (!res.ok) throw new Error(data.error || t.commandDeck.translateError);
       if (translateAbortRef.current === controller) {
         setQuickResult(data);
       }
@@ -214,7 +210,7 @@ export function HomepageCommandDeck({
         return;
       }
       if (translateAbortRef.current === controller) {
-        setQuickError(err instanceof Error ? err.message : t.commandDeck.translateError);
+        setQuickError(t.commandDeck.translateError);
       }
     } finally {
       if (translateAbortRef.current === controller) {

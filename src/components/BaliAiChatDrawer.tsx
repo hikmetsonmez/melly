@@ -11,6 +11,7 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { getCategoryLabel, getRegionLabel } from '../i18n/translations';
 import type { BaliSpot, ChatMessage, ChatModelMode } from '../types/bali';
+import { parseJsonResponse } from '../utils/safeJson';
 
 interface BaliAiChatDrawerProps {
   activeSpot: BaliSpot | null;
@@ -90,13 +91,14 @@ export function BaliAiChatDrawer({ activeSpot }: BaliAiChatDrawerProps) {
         }),
       });
 
-      const data = (await res.json()) as {
+      const parsed = await parseJsonResponse<{
         reply?: string;
         modelUsed?: string;
         error?: string;
-      };
-      if (!res.ok || !data.reply) {
-        throw new Error(data.reply || data.error || t.chat.unreachableError);
+      }>(res);
+      const data = parsed.data;
+      if (!parsed.ok || !parsed.isJson || !data?.reply) {
+        throw new Error(data?.reply || data?.error || t.chat.unreachableError);
       }
 
       setMessages((prev) => [
