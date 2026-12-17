@@ -1,0 +1,127 @@
+export type NavSection = 'explore' | 'translator' | 'itinerary' | 'visited' | 'emergency';
+
+export type BaliRegion =
+  | 'Uluwatu'
+  | 'Ubud'
+  | 'Canggu'
+  | 'Seminyak'
+  | 'Nusa Penida'
+  | 'East Bali'
+  | 'North & Kintamani';
+
+export type SpotCategory =
+  | 'Beaches & Surf'
+  | 'Beach Clubs'
+  | 'Temples'
+  | 'Waterfalls & Nature'
+  | 'Warungs & Cafes'
+  | 'Markets & Hidden Gems';
+
+export interface RegionChapterMeta {
+  id: BaliRegion;
+  slug: string;
+  chapterNumber: string;
+  title: string;
+  subtitle: string;
+  tagline: string;
+  overview: string;
+  transportTip: string;
+  bestWindow: string;
+  coordinatesLabel: string;
+  leadSpotId: string;
+}
+
+export interface BaliSpot {
+  id: string;
+  name: string;
+  indonesianName: string;
+  region: BaliRegion;
+  category: SpotCategory;
+  shortDescription: string;
+  description: string;
+  lat: number;
+  lng: number;
+  mapsQuery: string;
+  bestTime: string;
+  durationHours: number;
+  priceTier?: 'Free' | 'Budget' | 'Mid-Range' | 'Upscale';
+  etiquetteTip: string;
+  localPhrase: {
+    indonesian: string;
+    meaning: string;
+  };
+  imageUrl?: string;
+  topographicTone?: 'jade' | 'ocean' | 'volcanic' | 'mist' | 'amber' | 'highland';
+  elevationMeters?: number;
+  isCustom?: boolean;
+}
+
+export interface VisitedRecord {
+  spotId: string;
+  visitedAt: string; // YYYY-MM-DD
+  rating: number; // 0 to 5
+  notes: string;
+}
+
+export interface ItineraryStop {
+  instanceId: string;
+  spotId: string;
+  timeSlot: string; // e.g. "08:30"
+  note: string;
+}
+
+export interface ItineraryDay {
+  id: string;
+  title: string;
+  date: string; // optional YYYY-MM-DD or empty
+  stops: ItineraryStop[];
+}
+
+export interface TranslationResult {
+  translatedText: string;
+  phoneticGuide: string;
+  literalMeaning: string;
+  politenessLevel: string;
+  culturalTip: string;
+  localAlternate: string;
+}
+
+export interface SavedTranslation {
+  id: string;
+  sourceLang: string;
+  targetLang: string;
+  sourceText: string;
+  result: TranslationResult;
+  createdAt: string;
+}
+
+export type EmergencyCategory =
+  | 'Urgent & Safety'
+  | 'Medical & Symptoms'
+  | 'Allergies & Pharmacy'
+  | 'Police & Lost Items'
+  | 'Everyday & Transport';
+
+export interface EmergencyPhrase {
+  id: string;
+  category: EmergencyCategory;
+  english: string;
+  indonesian: string;
+  balinese?: string;
+  phonetic: string;
+  urgent?: boolean;
+  note?: string;
+}
+
+export interface EmergencyContact {
+  id: string;
+  name: string;
+  indonesianName: string;
+  number: string;
+  dialNumber: string;
+  category: 'Emergency Line' | '24/7 Hospital' | 'Tourist Support';
+  region: string;
+  hours: string;
+  description: string;
+  mapsQuery?: string;
+}
