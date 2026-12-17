@@ -191,6 +191,20 @@ export interface UiTranslationSchema {
     scrollRegionsRightAria: string;
     regionDirectoryTitle: string;
     regionDirectoryHint: string;
+    hubTitle: string;
+    hubSubtitle: string;
+    tabRegions: string;
+    tabCategories: string;
+    allBaliLabel: string;
+    allBaliSub: string;
+    activeRegionPrefix: string;
+    activeCategoryPrefix: string;
+    showingCount: (count: number) => string;
+    narrowByCategory: string;
+    narrowByRegion: string;
+    backToHub: string;
+    quickBarAria: string;
+    clearOneAria: (label: string) => string;
   };
   spotDetail: {
     backToAll: string;
@@ -619,6 +633,20 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       scrollRegionsRightAria: 'Scroll regions right',
       regionDirectoryTitle: 'Bali Regions Directory',
       regionDirectoryHint: 'Tap any region category below to open its curated places.',
+      hubTitle: 'Bali Discovery Hub',
+      hubSubtitle: 'Select any region and place category together for instant results.',
+      tabRegions: '9 Regions',
+      tabCategories: 'Categories',
+      allBaliLabel: 'All Bali',
+      allBaliSub: 'All 9 regions',
+      activeRegionPrefix: 'Region',
+      activeCategoryPrefix: 'Category',
+      showingCount: (n) => `${n} places`,
+      narrowByCategory: 'Refine by category',
+      narrowByRegion: 'Refine by region',
+      backToHub: 'Discovery Hub',
+      quickBarAria: 'Quick region and category switcher',
+      clearOneAria: (label) => `Clear ${label}`,
     },
     spotDetail: {
       backToAll: 'Back to All Bali Destinations',
@@ -1076,6 +1104,20 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       scrollRegionsRightAria: 'Regionen nach rechts scrollen',
       regionDirectoryTitle: 'Bali-Regionen im Überblick',
       regionDirectoryHint: 'Tippe auf eine Region, um alle dazugehörigen Orte anzuzeigen.',
+      hubTitle: 'Bali Entdeckungszentrum',
+      hubSubtitle: 'Wähle Region und Kategorie kombiniert für sofortige Ergebnisse.',
+      tabRegions: '9 Regionen',
+      tabCategories: 'Kategorien',
+      allBaliLabel: 'Ganz Bali',
+      allBaliSub: 'Alle 9 Regionen',
+      activeRegionPrefix: 'Region',
+      activeCategoryPrefix: 'Kategorie',
+      showingCount: (n) => `${n} Orte`,
+      narrowByCategory: 'Nach Kategorie filtern',
+      narrowByRegion: 'Nach Region filtern',
+      backToHub: 'Übersicht',
+      quickBarAria: 'Schnellauswahl für Regionen und Kategorien',
+      clearOneAria: (label) => `${label} entfernen`,
     },
     spotDetail: {
       backToAll: 'Zurück zu allen Bali-Orten',
@@ -1533,6 +1575,20 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       scrollRegionsRightAria: 'Bölgeleri sağa kaydır',
       regionDirectoryTitle: 'Bali Bölge Kategorileri',
       regionDirectoryHint: 'Mekanları görmek için dilediğiniz bölge kategorisine dokunun.',
+      hubTitle: 'Bali Keşif Merkezi',
+      hubSubtitle: 'Dilediğiniz bölgeyi ve mekan kategorisini tek tıkla birlikte seçerek anında süzün.',
+      tabRegions: '9 Bölge',
+      tabCategories: 'Kategoriler',
+      allBaliLabel: 'Tüm Bali',
+      allBaliSub: '9 bölgenin tamamı',
+      activeRegionPrefix: 'Bölge',
+      activeCategoryPrefix: 'Kategori',
+      showingCount: (n) => `${n} mekan`,
+      narrowByCategory: 'Kategoriye göre daralt',
+      narrowByRegion: 'Bölgeye göre daralt',
+      backToHub: 'Keşif Merkezi',
+      quickBarAria: 'Hızlı bölge ve kategori değiştirici',
+      clearOneAria: (label) => `${label} filtresini kaldır`,
     },
     spotDetail: {
       backToAll: 'Tüm Bali Mekanlarına Dön',

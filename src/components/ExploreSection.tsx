@@ -1,20 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Bookmark,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Compass,
   Plus,
-  Search,
   X,
 } from 'lucide-react';
 import { HERO_IMAGE_URL } from '../data/baliSpots';
 import { getLocalizedRegionChapters } from '../data/localizedData';
-import { CATEGORY_PREVIEW_IMAGES, REGION_PREVIEW_IMAGES } from '../data/spotImages';
+import { REGION_PREVIEW_IMAGES } from '../data/spotImages';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   formatCoords,
@@ -30,6 +27,7 @@ import type {
   SpotCategory,
   VisitedRecord,
 } from '../types/bali';
+import { BaliDiscoveryHub, DISCOVERY_CATEGORIES } from './BaliDiscoveryHub';
 import { HomepageCommandDeck } from './HomepageCommandDeck';
 import { SpotMedia } from './SpotMedia';
 import { SurpriseMeExplorer } from './SurpriseMeExplorer';
@@ -47,17 +45,6 @@ interface ExploreSectionProps {
   onOpenSpotDetail: (spotId: string) => void;
 }
 
-const CATEGORIES: Array<'All' | SpotCategory> = [
-  'All',
-  'Temples',
-  'Fine Dining & Restaurants',
-  'Beaches & Surf',
-  'Beach Clubs',
-  'Waterfalls & Nature',
-  'Warungs & Cafes',
-  'Markets & Hidden Gems',
-];
-
 export function ExploreSection({
   spots,
   visited,
@@ -72,22 +59,11 @@ export function ExploreSection({
 }: ExploreSectionProps) {
   const { lang, t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<'All' | BaliRegion>('All');
   const [selectedCategory, setSelectedCategory] = useState<'All' | SpotCategory>('All');
   const [showUnvisitedOnly, setShowUnvisitedOnly] = useState(false);
-  const [activeRegionId, setActiveRegionId] = useState<BaliRegion>('Uluwatu');
   const [expandedRegions, setExpandedRegions] = useState<BaliRegion[]>(['Uluwatu']);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
-  // Manual horizontal scroll & drag state for the numbered region strip
-  const regionRailRef = useRef<HTMLDivElement | null>(null);
-  const railDragRef = useRef({
-    active: false,
-    startX: 0,
-    startScrollLeft: 0,
-    didDrag: false,
-  });
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
 
   // Add custom spot form state
   const [customName, setCustomName] = useState('');
@@ -100,11 +76,10 @@ export function ExploreSection({
   const regionChapters = useMemo(() => getLocalizedRegionChapters(lang), [lang]);
   const localeCode = lang === 'tr' ? 'tr' : lang === 'de' ? 'de' : 'en';
 
-  const filteredSpots = useMemo(() => {
-    const q = searchQuery.trim().toLocaleLowerCase(localeCode);
-    return spots.filter((spot) => {
-      if (selectedCategory !== 'All' && spot.category !== selectedCategory) return false;
+  const matchesSearchAndUnvisited = useCallback(
+    (spot: BaliSpot) => {
       if (showUnvisitedOnly && visited[spot.id]) return false;
+      const q = searchQuery.trim().toLocaleLowerCase(localeCode);
       if (!q) return true;
       return (
         spot.name.toLocaleLowerCase(localeCode).includes(q) ||
@@ -115,8 +90,67 @@ export function ExploreSection({
         getCategoryLabel(spot.category, lang).toLocaleLowerCase(localeCode).includes(q) ||
         spot.shortDescription.toLocaleLowerCase(localeCode).includes(q)
       );
+    },
+    [showUnvisitedOnly, visited, searchQuery, localeCode, lang],
+  );
+
+  // Dynamic cross-counts for Region photo cards (respects active category + search + unvisited)
+  const regionFilterCounts = useMemo(() => {
+    const counts: Record<'All' | BaliRegion, number> = {
+      All: 0,
+      Uluwatu: 0,
+      Ubud: 0,
+      Canggu: 0,
+      Seminyak: 0,
+      'Nusa Penida': 0,
+      'East Bali': 0,
+      'North & Kintamani': 0,
+      'Sanur & Nusa Dua': 0,
+      'West Bali & Tabanan': 0,
+    };
+    for (const spot of spots) {
+      if (selectedCategory !== 'All' && spot.category !== selectedCategory) continue;
+      if (!matchesSearchAndUnvisited(spot)) continue;
+      counts.All += 1;
+      if (spot.region in counts) {
+        counts[spot.region] += 1;
+      } else {
+        counts.Uluwatu += 1;
+      }
+    }
+    return counts;
+  }, [spots, selectedCategory, matchesSearchAndUnvisited]);
+
+  // Dynamic cross-counts for Category photo cards (respects active region + search + unvisited)
+  const categoryFilterCounts = useMemo(() => {
+    const counts: Record<'All' | SpotCategory, number> = {
+      All: 0,
+      Temples: 0,
+      'Fine Dining & Restaurants': 0,
+      'Beaches & Surf': 0,
+      'Beach Clubs': 0,
+      'Waterfalls & Nature': 0,
+      'Warungs & Cafes': 0,
+      'Markets & Hidden Gems': 0,
+    };
+    for (const spot of spots) {
+      if (selectedRegion !== 'All' && spot.region !== selectedRegion) continue;
+      if (!matchesSearchAndUnvisited(spot)) continue;
+      counts.All += 1;
+      if (spot.category in counts) {
+        counts[spot.category] += 1;
+      }
+    }
+    return counts;
+  }, [spots, selectedRegion, matchesSearchAndUnvisited]);
+
+  const filteredSpots = useMemo(() => {
+    return spots.filter((spot) => {
+      if (selectedRegion !== 'All' && spot.region !== selectedRegion) return false;
+      if (selectedCategory !== 'All' && spot.category !== selectedCategory) return false;
+      return matchesSearchAndUnvisited(spot);
     });
-  }, [spots, searchQuery, selectedCategory, showUnvisitedOnly, visited, lang, localeCode]);
+  }, [spots, selectedRegion, selectedCategory, matchesSearchAndUnvisited]);
 
   const spotsByRegion = useMemo(() => {
     const map = new Map<BaliRegion, BaliSpot[]>();
@@ -154,30 +188,6 @@ export function ExploreSection({
     return counts;
   }, [spots, visited]);
 
-  // Track active regional chapter while scrolling
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length > 0) {
-          const idAttr = visible[0].target.getAttribute('data-region-id') as BaliRegion | null;
-          if (idAttr) setActiveRegionId(idAttr);
-        }
-      },
-      { rootMargin: '-25% 0px -60% 0px', threshold: [0.1, 0.35] },
-    );
-
-    regionChapters.forEach((chapter) => {
-      const el = document.getElementById(chapter.slug);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
-  }, [filteredSpots.length, regionChapters]);
-
   // Close open add modal on Escape key
   useEffect(() => {
     if (!isAddModalOpen) return;
@@ -190,55 +200,7 @@ export function ExploreSection({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isAddModalOpen]);
 
-  const updateRailScrollState = useCallback(() => {
-    const el = regionRailRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 4);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-
-  useEffect(() => {
-    updateRailScrollState();
-    window.addEventListener('resize', updateRailScrollState);
-    return () => window.removeEventListener('resize', updateRailScrollState);
-  }, [updateRailScrollState, lang]);
-
-  const scrollRegionRail = (direction: -1 | 1) => {
-    const el = regionRailRef.current;
-    if (!el) return;
-    el.scrollBy({ left: direction * 260, behavior: 'smooth' });
-  };
-
-  const handleRailMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = regionRailRef.current;
-    if (!el || e.button !== 0) return;
-    railDragRef.current = {
-      active: true,
-      startX: e.clientX,
-      startScrollLeft: el.scrollLeft,
-      didDrag: false,
-    };
-  };
-
-  const handleRailMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = regionRailRef.current;
-    if (!el || !railDragRef.current.active) return;
-    const dx = e.clientX - railDragRef.current.startX;
-    if (Math.abs(dx) > 6) {
-      railDragRef.current.didDrag = true;
-    }
-    if (railDragRef.current.didDrag) {
-      e.preventDefault();
-      el.scrollLeft = railDragRef.current.startScrollLeft - dx;
-    }
-  };
-
-  const handleRailMouseUpOrLeave = () => {
-    railDragRef.current.active = false;
-  };
-
   const toggleRegion = (regionId: BaliRegion) => {
-    setActiveRegionId(regionId);
     setExpandedRegions((prev) =>
       prev.includes(regionId)
         ? prev.filter((id) => id !== regionId)
@@ -246,13 +208,27 @@ export function ExploreSection({
     );
   };
 
-  const scrollToRegion = (slug: string, regionId: BaliRegion) => {
-    setActiveRegionId(regionId);
+  const handleSelectRegion = (region: 'All' | BaliRegion) => {
+    setSelectedRegion(region);
+    if (region !== 'All') {
+      setExpandedRegions((prev) => (prev.includes(region) ? prev : [...prev, region]));
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSelectedRegion('All');
+    setSelectedCategory('All');
+    setSearchQuery('');
+    setShowUnvisitedOnly(false);
+  };
+
+  const jumpToRegion = (slug: string, regionId: BaliRegion) => {
+    setSelectedRegion(regionId);
     setExpandedRegions((prev) => (prev.includes(regionId) ? prev : [...prev, regionId]));
     window.requestAnimationFrame(() => {
-      const el = document.getElementById(slug);
+      const el = document.getElementById(slug) ?? document.getElementById('bali-results-anchor');
       if (el) {
-        const y = el.getBoundingClientRect().top + window.scrollY - 148;
+        const y = el.getBoundingClientRect().top + window.scrollY - 132;
         window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
       }
     });
@@ -304,7 +280,10 @@ export function ExploreSection({
     (ch) => (spotsByRegion.get(ch.id)?.length ?? 0) > 0,
   );
   const isFilterActive =
-    searchQuery.trim().length > 0 || selectedCategory !== 'All' || showUnvisitedOnly;
+    selectedRegion !== 'All' ||
+    selectedCategory !== 'All' ||
+    searchQuery.trim().length > 0 ||
+    showUnvisitedOnly;
 
   return (
     <div className="space-y-10 min-w-0 max-w-full overflow-x-clip">
@@ -327,7 +306,13 @@ export function ExploreSection({
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => scrollToRegion('region-uluwatu', 'Uluwatu')}
+                onClick={() => {
+                  const el = document.getElementById('bali-discovery-hub-anchor');
+                  if (el) {
+                    const y = el.getBoundingClientRect().top + window.scrollY - 84;
+                    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+                  }
+                }}
                 className="px-5 py-3 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors ease-settle whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {t.hero.ctaExplore}
@@ -406,7 +391,7 @@ export function ExploreSection({
         onJumpToRegion={(regionId) => {
           const target = regionChapters.find((ch) => ch.id === regionId);
           if (target) {
-            scrollToRegion(target.slug, target.id);
+            jumpToRegion(target.slug, target.id);
           }
         }}
       />
@@ -420,176 +405,45 @@ export function ExploreSection({
         onAddSpotToDay={onAddSpotToDay}
       />
 
-      {/* Sticky Contained Regional Jump Bar & Global Filters */}
-      <section
-        aria-label={t.explore.filtersAria}
-        className="sticky top-[64px] md:top-16 z-30 w-full max-w-full overflow-hidden rounded-2xl px-3.5 sm:px-4 py-3.5 bg-[#07110E]/95 backdrop-blur-md border border-[#1A3128] space-y-3 shadow-lg shadow-black/25"
-      >
-        {/* Manual Left-Right Swipeable Numbered Region Strip (Zero Overflow) */}
-        <div className="flex items-center gap-1.5 w-full min-w-0">
-          <button
-            type="button"
-            onClick={() => scrollRegionRail(-1)}
-            disabled={!canScrollLeft}
-            aria-label={t.explore.scrollRegionsLeftAria}
-            className="h-9 w-8 rounded-lg bg-[#0D1C17] border border-[#1E372D] hover:border-[#325748] text-[#C8D6CF] hover:text-[#F3F5F2] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <div
-            ref={regionRailRef}
-            onScroll={updateRailScrollState}
-            onMouseDown={handleRailMouseDown}
-            onMouseMove={handleRailMouseMove}
-            onMouseUp={handleRailMouseUpOrLeave}
-            onMouseLeave={handleRailMouseUpOrLeave}
-            className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto scroll-smooth select-none touch-pan-x cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5"
-          >
-            {regionChapters.map((chapter) => {
-              const counts = totalByRegion[chapter.id];
-              const filteredCount = spotsByRegion.get(chapter.id)?.length ?? 0;
-              const isOpen = isFilterActive || expandedRegions.includes(chapter.id);
-              const isActive = activeRegionId === chapter.id;
-
-              return (
-                <button
-                  key={chapter.id}
-                  type="button"
-                  onClick={() => {
-                    if (railDragRef.current.didDrag) {
-                      railDragRef.current.didDrag = false;
-                      return;
-                    }
-                    scrollToRegion(chapter.slug, chapter.id);
-                  }}
-                  className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isActive
-                      ? 'bg-[#E5A93B] text-[#07110E] border-[#E5A93B]'
-                      : isOpen
-                        ? 'bg-[#152B23] text-[#F3F5F2] border-[#2E5445]'
-                        : 'bg-[#0D1C17] text-[#C8D6CF] border-[#1E372D] hover:border-[#325748] hover:text-[#F3F5F2]'
-                  }`}
-                >
-                  <img
-                    src={REGION_PREVIEW_IMAGES[chapter.id]}
-                    alt={getRegionLabel(chapter.id, lang)}
-                    referrerPolicy="no-referrer"
-                    loading="lazy"
-                    className={`h-6 w-8 rounded-md object-cover shrink-0 border ${
-                      isActive ? 'border-[#07110E]/30' : 'border-[#254438]'
-                    }`}
-                  />
-                  <span className="font-mono text-[10px] opacity-75">{chapter.chapterNumber}</span>
-                  <span>{getRegionLabel(chapter.id, lang)}</span>
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      isActive ? 'text-[#07110E]/80' : 'text-[#7F968B]'
-                    }`}
-                  >
-                    {filteredCount !== counts.total
-                      ? `${filteredCount}/${counts.total}`
-                      : counts.total}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => scrollRegionRail(1)}
-            disabled={!canScrollRight}
-            aria-label={t.explore.scrollRegionsRightAria}
-            className="h-9 w-8 rounded-lg bg-[#0D1C17] border border-[#1E372D] hover:border-[#325748] text-[#C8D6CF] hover:text-[#F3F5F2] flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Search & Category Filter Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 min-w-0">
-          <div className="relative lg:w-72 shrink-0">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7F968B]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t.explore.searchPlaceholder}
-              aria-label={t.explore.searchAria}
-              className="w-full pl-9 pr-3 py-2 text-xs bg-[#0D1C17] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#668075] focus:border-[#E5A93B] focus:outline-none"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat;
-              const label = cat === 'All' ? t.common.all : getCategoryLabel(cat, lang);
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[#19352B] text-[#E5A93B] border border-[#2F5949]'
-                      : 'bg-[#0B1713] text-[#9BB2A7] border border-[#193027] hover:text-[#F3F5F2] hover:bg-[#12241D]'
-                  }`}
-                >
-                  <img
-                    src={CATEGORY_PREVIEW_IMAGES[cat]}
-                    alt={label}
-                    referrerPolicy="no-referrer"
-                    loading="lazy"
-                    className={`h-5 w-7 rounded object-cover shrink-0 border ${
-                      active ? 'border-[#E5A93B]/60' : 'border-[#213D32]'
-                    }`}
-                  />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowUnvisitedOnly((prev) => !prev)}
-            aria-pressed={showUnvisitedOnly}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start lg:self-auto ${
-              showUnvisitedOnly
-                ? 'bg-[#10B981]/15 text-[#6EE7B7] border-[#10B981]/50'
-                : 'bg-[#0D1C17] text-[#9BB2A7] border-[#1E372D] hover:text-[#F3F5F2]'
-            }`}
-          >
-            {t.explore.unvisitedOnly}
-          </button>
-        </div>
-      </section>
+      {/* Visual Photo-Card Discovery Hub + Scroll-Activated Slim Quick-Switcher */}
+      <div id="bali-discovery-hub-anchor" className="scroll-mt-20">
+        <BaliDiscoveryHub
+          regionChapters={regionChapters}
+          selectedRegion={selectedRegion}
+          selectedCategory={selectedCategory}
+          searchQuery={searchQuery}
+          showUnvisitedOnly={showUnvisitedOnly}
+          totalMatchingCount={filteredSpots.length}
+          regionCounts={regionFilterCounts}
+          categoryCounts={categoryFilterCounts}
+          onSelectRegion={handleSelectRegion}
+          onSelectCategory={setSelectedCategory}
+          onSearchChange={setSearchQuery}
+          onToggleUnvisited={() => setShowUnvisitedOnly((prev) => !prev)}
+          onResetFilters={handleResetFilters}
+        />
+      </div>
 
       {/* Stacked Dedicated Regional Chapters */}
       {visibleChapters.length === 0 ? (
-        <div className="rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-12 text-center">
+        <div
+          id="bali-results-anchor"
+          className="rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-12 text-center"
+        >
           <p className="font-display text-xl font-bold text-[#F3F5F2]">
             {t.explore.emptyTitle}
           </p>
           <p className="mt-1.5 text-sm text-[#9BB2A7]">{t.explore.emptySubtitle}</p>
           <button
             type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCategory('All');
-              setShowUnvisitedOnly(false);
-            }}
+            onClick={handleResetFilters}
             className="mt-5 px-5 py-2.5 text-sm font-semibold text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] rounded-lg transition-colors cursor-pointer"
           >
             {t.explore.resetFilters}
           </button>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div id="bali-results-anchor" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 px-1">
             <div>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F3F5F2]">
@@ -1053,7 +907,7 @@ export function ExploreSection({
                     onChange={(e) => setCustomCategory(e.target.value as SpotCategory)}
                     className="mt-1.5 w-full px-3 py-2.5 text-sm bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
                   >
-                    {CATEGORIES.filter((c): c is SpotCategory => c !== 'All').map((c) => (
+                    {DISCOVERY_CATEGORIES.filter((c): c is SpotCategory => c !== 'All').map((c) => (
                       <option key={c} value={c} className="bg-[#0D1C17]">
                         {getCategoryLabel(c, lang)}
                       </option>
