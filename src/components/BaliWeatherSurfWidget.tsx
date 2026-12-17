@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Clock,
   Cloud,
   CloudLightning,
   CloudRain,
@@ -19,12 +20,82 @@ import {
   type ConditionZoneId,
 } from '../utils/baliConditions';
 
-const ZONES: Array<{ id: ConditionZoneId; label: string; regionName: BaliRegion }> = [
-  { id: 'uluwatu', label: 'Uluwatu', regionName: 'Uluwatu' },
-  { id: 'canggu', label: 'Canggu', regionName: 'Canggu' },
-  { id: 'ubud', label: 'Ubud', regionName: 'Ubud' },
-  { id: 'nusa-penida', label: 'Penida', regionName: 'Nusa Penida' },
+interface ZoneTabMeta {
+  id: ConditionZoneId;
+  label: string;
+  fullName: string;
+  regionName: BaliRegion | null;
+  timeZone: 'Asia/Makassar' | 'Asia/Jakarta';
+  timeZoneAbbr: 'WITA' | 'WIB';
+  utcOffsetLabel: string;
+  diffFromBaliHours: number;
+}
+
+const ZONES: ZoneTabMeta[] = [
+  {
+    id: 'uluwatu',
+    label: 'Uluwatu',
+    fullName: 'Uluwatu',
+    regionName: 'Uluwatu',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
+    utcOffsetLabel: 'UTC+8',
+    diffFromBaliHours: 0,
+  },
+  {
+    id: 'canggu',
+    label: 'Canggu',
+    fullName: 'Canggu',
+    regionName: 'Canggu',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
+    utcOffsetLabel: 'UTC+8',
+    diffFromBaliHours: 0,
+  },
+  {
+    id: 'ubud',
+    label: 'Ubud',
+    fullName: 'Ubud',
+    regionName: 'Ubud',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
+    utcOffsetLabel: 'UTC+8',
+    diffFromBaliHours: 0,
+  },
+  {
+    id: 'nusa-penida',
+    label: 'Penida',
+    fullName: 'Nusa Penida',
+    regionName: 'Nusa Penida',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
+    utcOffsetLabel: 'UTC+8',
+    diffFromBaliHours: 0,
+  },
+  {
+    id: 'jakarta',
+    label: 'Jakarta',
+    fullName: 'Jakarta',
+    regionName: null,
+    timeZone: 'Asia/Jakarta',
+    timeZoneAbbr: 'WIB',
+    utcOffsetLabel: 'UTC+7',
+    diffFromBaliHours: -1,
+  },
 ];
+
+function formatZoneLocalTime(timeZone: string, date: Date): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch {
+    return '--:--';
+  }
+}
 
 interface BaliWeatherSurfWidgetProps {
   onJumpToRegion?: (region: BaliRegion) => void;
@@ -53,6 +124,14 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [clockDate, setClockDate] = useState<Date>(() => new Date());
+  const [hoveredClock, setHoveredClock] = useState<{
+    zone: ZoneTabMeta;
+    leftPx: number;
+    topPx: number;
+    placement: 'above' | 'below';
+  } | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const cacheRef = useRef<Record<string, BaliConditionsResponse>>({});
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -118,12 +197,56 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
   }, [zoneId, fetchConditions]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      setClockDate(new Date());
+    }, 30_000);
     return () => {
+      window.clearInterval(timer);
       abortControllerRef.current?.abort();
     };
   }, []);
 
   const activeZoneMeta = ZONES.find((z) => z.id === zoneId) ?? ZONES[0];
+  const tzAbbr = data?.timeZoneAbbr ?? activeZoneMeta.timeZoneAbbr;
+
+  const showClockTooltipForElement = useCallback((zone: ZoneTabMeta, el: HTMLElement) => {
+    const cardEl = cardRef.current;
+    if (!cardEl) return;
+    const cardRect = cardEl.getBoundingClientRect();
+    const targetRect = el.getBoundingClientRect();
+    const centerX = targetRect.left - cardRect.left + targetRect.width / 2;
+    const clampedX = Math.max(116, Math.min(cardRect.width - 116, centerX));
+    const spaceAbove = targetRect.top - cardRect.top;
+    const placement: 'above' | 'below' = spaceAbove < 68 ? 'below' : 'above';
+    const topPx =
+      placement === 'below'
+        ? targetRect.bottom - cardRect.top + 8
+        : targetRect.top - cardRect.top - 8;
+    setClockDate(new Date());
+    setHoveredClock({ zone, leftPx: clampedX, topPx, placement });
+  }, []);
+
+  const hideClockTooltip = useCallback(() => {
+    setHoveredClock(null);
+  }, []);
+
+  const getTimeDiffText = useCallback(
+    (zone: ZoneTabMeta) => {
+      if (zone.diffFromBaliHours === -1) {
+        return lang === 'tr'
+          ? 'Bali’den 1 saat geri'
+          : lang === 'de'
+            ? '1 Std. hinter Bali'
+            : '1 hr behind Bali';
+      }
+      return lang === 'tr'
+        ? 'Bali yerel saati'
+        : lang === 'de'
+          ? 'Bali-Ortszeit'
+          : 'Bali local time';
+    },
+    [lang],
+  );
 
   const ratingColorClass =
     data?.surf.tone === 'good'
@@ -135,7 +258,39 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
   const formatHumidity = (pct: number) => (lang === 'tr' ? `%${pct}` : `${pct}%`);
 
   return (
-    <div className="lg:col-span-7 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between">
+    <div
+      ref={cardRef}
+      className="relative lg:col-span-7 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between"
+    >
+      {hoveredClock && (
+        <div
+          role="tooltip"
+          style={{
+            left: `${hoveredClock.leftPx}px`,
+            top: `${hoveredClock.topPx}px`,
+          }}
+          className={`pointer-events-none absolute z-30 -translate-x-1/2 ${
+            hoveredClock.placement === 'above' ? '-translate-y-full' : ''
+          } rounded-lg border border-[#2C5243] bg-[#07110E]/96 px-3 py-2 shadow-xl backdrop-blur-md whitespace-nowrap`}
+        >
+          <div className="flex items-center gap-2 text-xs">
+            <Clock className="h-3.5 w-3.5 text-[#E5A93B] shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-[#F3F5F2]">{hoveredClock.zone.fullName}</span>
+            <span className="font-mono font-bold text-[#E5A93B] tabular-nums">
+              {formatZoneLocalTime(hoveredClock.zone.timeZone, clockDate)}{' '}
+              {hoveredClock.zone.timeZoneAbbr}
+            </span>
+          </div>
+          <p
+            className={`mt-0.5 text-[11px] font-mono ${
+              hoveredClock.zone.diffFromBaliHours !== 0 ? 'text-[#6EE7B7]' : 'text-[#8BA398]'
+            }`}
+          >
+            {hoveredClock.zone.utcOffsetLabel} · {getTimeDiffText(hoveredClock.zone)}
+          </p>
+        </div>
+      )}
+
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#E5A93B] whitespace-nowrap">
@@ -151,14 +306,21 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
             >
               {ZONES.map((z) => {
                 const active = zoneId === z.id;
+                const localTimeStr = formatZoneLocalTime(z.timeZone, clockDate);
+                const nativeTitle = `${z.fullName}: ${localTimeStr} ${z.timeZoneAbbr} (${z.utcOffsetLabel} · ${getTimeDiffText(z)})`;
                 return (
                   <button
                     key={z.id}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    title={nativeTitle}
                     onClick={() => setZoneId(z.id)}
-                    className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    onMouseEnter={(e) => showClockTooltipForElement(z, e.currentTarget)}
+                    onMouseLeave={hideClockTooltip}
+                    onFocus={(e) => showClockTooltipForElement(z, e.currentTarget)}
+                    onBlur={hideClockTooltip}
+                    className={`px-2 sm:px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'bg-[#173027] text-[#E5A93B] font-semibold'
                         : 'text-[#89A297] hover:text-[#F3F5F2]'
@@ -233,7 +395,20 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#8BA398] truncate">{data.spotFocus}</p>
+                  <p
+                    onMouseEnter={(e) => showClockTooltipForElement(activeZoneMeta, e.currentTarget)}
+                    onMouseLeave={hideClockTooltip}
+                    title={`${activeZoneMeta.fullName}: ${formatZoneLocalTime(activeZoneMeta.timeZone, clockDate)} ${activeZoneMeta.timeZoneAbbr} (${getTimeDiffText(activeZoneMeta)})`}
+                    className="mt-1 text-xs text-[#8BA398] truncate cursor-help inline-flex items-center gap-1.5 max-w-full hover:text-[#D5E2DB] transition-colors"
+                  >
+                    <span className="truncate">{data.spotFocus}</span>
+                    {activeZoneMeta.diffFromBaliHours !== 0 && (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#6EE7B7] shrink-0">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
+                        {activeZoneMeta.timeZoneAbbr}
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
 
@@ -242,7 +417,7 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                   {data.surf.rating}
                 </p>
                 <p className="mt-0.5 text-[11px] font-mono text-[#7F968B] tabular-nums">
-                  {t.weather.sunset} {data.weather.sunset} WITA
+                  {t.weather.sunset} {data.weather.sunset} {tzAbbr}
                   {data.weather.uvIndexMax !== null ? ` · UV ${data.weather.uvIndexMax}` : ''}
                 </p>
               </div>
@@ -334,7 +509,7 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
                 <div>
                   <p className="text-[11px] text-[#7F968B]">{t.weather.sunrise}</p>
                   <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F5F2] tabular-nums">
-                    {data.weather.sunrise} WITA
+                    {data.weather.sunrise} {tzAbbr}
                   </p>
                 </div>
               </div>
@@ -354,10 +529,14 @@ export function BaliWeatherSurfWidget({ onJumpToRegion }: BaliWeatherSurfWidgetP
           {data?.surf.advisory || t.weather.defaultAdvisory}
         </span>
 
-        {onJumpToRegion && (
+        {onJumpToRegion && activeZoneMeta.regionName && (
           <button
             type="button"
-            onClick={() => onJumpToRegion(activeZoneMeta.regionName)}
+            onClick={() => {
+              if (activeZoneMeta.regionName) {
+                onJumpToRegion(activeZoneMeta.regionName);
+              }
+            }}
             className="inline-flex items-center gap-1 font-semibold text-[#E5A93B] hover:text-[#F5C45E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>

@@ -93,10 +93,17 @@ export interface UiTranslationSchema {
     periodGolden: string;
     periodEvening: string;
     periodFallback: string;
+    rotatingIslandNotes: string[];
+    nextIslandNoteAria: string;
     tripTitle: string;
     visitedRatioSuffix: string;
     regionsProgress: (visitedRegions: number, daysCount: number) => string;
     day1Prefix: string;
+    dayNumberLabel: (dayNum: number) => string;
+    dayStopsCount: (count: number) => string;
+    prevDayAria: string;
+    nextDayAria: string;
+    emptyDayStopsHint: string;
     noPlannedDay: string;
     emptyStopsHint: string;
     visitedJournalBtn: string;
@@ -540,10 +547,29 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       periodGolden: 'Golden hour window · cliffside sunset around 18:15 WITA',
       periodEvening: 'Island evening · time for local warungs & night markets',
       periodFallback: 'Sunset window ~18:15 WITA',
+      rotatingIslandNotes: [
+        'Uluwatu cliffs · Kecak Fire Dance begins just before sunset (~18:00 WITA)',
+        'Morning ritual · watch your step around fresh Canang Sari flower offerings',
+        'Jimbaran Bay · barefoot grilled seafood dinners right on the sand at dusk',
+        'Smart timing · leave by 07:30 for Tegallalang & waterfalls to beat traffic',
+        'Cash tip · keep 50k & 100k IDR bills handy for temples and local warungs',
+        'Gianyar & Sanur · night markets serve fresh Nasi Campur & sate lilit',
+        'Canggu & Seminyak · Grab or Gojek bike rides breeze past sunset traffic',
+        'Sanur Harbor · morning fast boats to Nusa Penida sail between 07:30–08:30',
+        'Temple etiquette · wear a sarong & waist sash when entering sacred Puras',
+        'Reef care · choose mineral reef-safe sunscreen for Penida & east coast bays',
+        'Coffee break · try rich Balinese Kopi Tubruk with local mangosteen or salak',
+      ],
+      nextIslandNoteAria: 'Show next Bali tip',
       tripTitle: 'Your Bali Journey',
       visitedRatioSuffix: 'visited',
       regionsProgress: (r, d) => `${r} of 9 regions explored · ${d} days planned`,
       day1Prefix: 'Day 1 · ',
+      dayNumberLabel: (n) => `Day ${n}`,
+      dayStopsCount: (n) => `${n} stops`,
+      prevDayAria: 'Previous trip day',
+      nextDayAria: 'Next trip day',
+      emptyDayStopsHint: 'No stops added to this day yet — open the Planner to add places.',
       noPlannedDay: 'No itinerary day planned yet',
       emptyStopsHint: 'Drag and drop saved spots into your daily schedule in the Itinerary Planner.',
       visitedJournalBtn: 'Visited Journal',
@@ -1016,10 +1042,29 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       periodGolden: 'Goldene Stunde · Sonnenuntergang an den Klippen ca. 18:15 WITA',
       periodEvening: 'Inselabend · Zeit für lokale Warungs & Nachtmärkte',
       periodFallback: 'Sonnenuntergang ~18:15 WITA',
+      rotatingIslandNotes: [
+        'Uluwatu-Klippen · Kecak-Feuertanz startet kurz vor Sonnenuntergang (~18:00 WITA)',
+        'Morgenritual · achte auf frische Canang-Sari-Blumenopfer auf den Gehwegen',
+        'Jimbaran-Bucht · frischer Grillfisch direkt mit den Füßen im Sand bei Sonnenuntergang',
+        'Clever starten · vor 07:30 Uhr nach Tegallalang & zu Wasserfällen losfahren',
+        'Bargeld-Tipp · kleine 50k- & 100k-IDR-Scheine für Tempel und Warungs bereithalten',
+        'Gianyar & Sanur · abends locken Nachtmärkte mit Nasi Campur & Sate Lilit',
+        'Canggu & Seminyak · Grab- oder Gojek-Roller umgehen den Abendverkehr',
+        'Hafen Sanur · Schnellboote nach Nusa Penida starten ruhig zwischen 07:30–08:30',
+        'Tempel-Etikette · Sarong und Schärpe beim Betreten heiliger Pura-Anlagen tragen',
+        'Riffschutz · mineralische Sonnencreme schützt die Korallen vor Penida & Ost-Bali',
+        'Kaffeepause · probiere kräftigen Bali Kopi Tubruk mit frischer Mangostan oder Salak',
+      ],
+      nextIslandNoteAria: 'Nächsten Bali-Tipp anzeigen',
       tripTitle: 'Deine Bali-Reise',
       visitedRatioSuffix: 'besucht',
       regionsProgress: (r, d) => `${r} von 9 Regionen entdeckt · ${d} Tage geplant`,
       day1Prefix: 'Tag 1 · ',
+      dayNumberLabel: (n) => `Tag ${n}`,
+      dayStopsCount: (n) => `${n} Stopps`,
+      prevDayAria: 'Vorheriger Reisetag',
+      nextDayAria: 'Nächster Reisetag',
+      emptyDayStopsHint: 'Noch keine Stopps an diesem Tag – füge Orte im Reiseplaner hinzu.',
       noPlannedDay: 'Noch kein Reisetag geplant',
       emptyStopsHint: 'Ziehe gespeicherte Orte im Reiseplaner per Drag & Drop in deinen Tagesablauf.',
       visitedJournalBtn: 'Besucht-Tagebuch',
@@ -1492,10 +1537,29 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       periodGolden: 'Altın saat penceresi · falezlerde gün batımı ~18:15 WITA',
       periodEvening: 'Ada akşamı · yerel warunglar ve gece pazarları zamanı',
       periodFallback: 'Gün batımı penceresi ~18:15 WITA',
+      rotatingIslandNotes: [
+        'Uluwatu falezleri · Kecak Ateş Dansı gün batımına yakın (~18:00 WITA) başlar',
+        'Sabah ritüeli · kaldırımlardaki taze Canang Sari çiçek sunularına basmamaya özen gösterin',
+        'Jimbaran Koyu · akşam kumsalda gün batımına karşı taze ızgara deniz ürünleri zamanı',
+        'Erken çıkış tüyosu · Tegallalang ve şelalelere 07:30’da yola çıkmak trafiği azaltır',
+        'Nakit notu · tapınak gişeleri ve warunglar için 50 bin ve 100 bin IDR bulundurun',
+        'Gianyar & Sanur · gece pazarlarında taze Nasi Campur ve Sate Lilit tadabilirsiniz',
+        'Canggu & Seminyak · akşam trafiğinde Grab veya Gojek scooter çok hızlı çözüm sunar',
+        'Sanur Limanı · Nusa Penida hızlı tekneleri en sakin denizde 07:30–08:30 arası kalkar',
+        'Tapınak görgüsü · kutsal Pura girişlerinde diz altı sarong ve bel kuşağı takılır',
+        'Resif koruması · Penida ve doğu koylarında mercan dostu mineral güneş kremi seçin',
+        'Yerel mola · yoğun Bali Kopi Tubruk kahvesini taze mangosten veya salak ile deneyin',
+      ],
+      nextIslandNoteAria: 'Sonraki Bali notunu göster',
       tripTitle: 'Bali Seyahatiniz',
       visitedRatioSuffix: 'gezildi',
       regionsProgress: (r, d) => `9 bölgeden ${r} bölge keşfedildi · ${d} gün planlandı`,
       day1Prefix: '1. Gün · ',
+      dayNumberLabel: (n) => `${n}. Gün`,
+      dayStopsCount: (n) => `${n} durak`,
+      prevDayAria: 'Önceki gezi günü',
+      nextDayAria: 'Sonraki gezi günü',
+      emptyDayStopsHint: 'Bu güne henüz durak eklenmemiş — Planlayıcı’dan mekan ekleyebilirsiniz.',
       noPlannedDay: 'Henüz planlanmış gün yok',
       emptyStopsHint: 'Rota Planlayıcı’da kayıtlı mekanları günlük programınıza sürükleyip bırakabilirsiniz.',
       visitedJournalBtn: 'Ziyaret Günlüğü',

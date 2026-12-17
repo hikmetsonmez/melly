@@ -4,6 +4,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Languages,
   MapPin,
@@ -117,6 +119,28 @@ export function HomepageCommandDeck({
             ? t.commandDeck.periodEvening
             : t.commandDeck.periodFallback;
 
+  // Rotating Bali island tips & atmosphere ticker (changes every 10 seconds)
+  const islandNotes = useMemo(
+    () => [baliDayPeriod, ...t.commandDeck.rotatingIslandNotes],
+    [baliDayPeriod, t.commandDeck.rotatingIslandNotes],
+  );
+  const [islandNoteIdx, setIslandNoteIdx] = useState(0);
+  const [notePaused, setNotePaused] = useState(false);
+
+  useEffect(() => {
+    setIslandNoteIdx((prev) => (prev >= islandNotes.length ? 0 : prev));
+  }, [islandNotes.length]);
+
+  useEffect(() => {
+    if (notePaused || islandNotes.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setIslandNoteIdx((prev) => (prev + 1) % islandNotes.length);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [notePaused, islandNotes.length]);
+
+  const activeIslandNote = islandNotes[islandNoteIdx] ?? baliDayPeriod;
+
   const rateInfo = CURRENCY_RATES_TO_IDR[currency] ?? CURRENCY_RATES_TO_IDR.USD;
 
   const handleIdrChange = (rawIdr: string) => {
@@ -172,16 +196,85 @@ export function HomepageCommandDeck({
 
   const completionPct = spots.length > 0 ? Math.round((visitedCount / spots.length) * 100) : 0;
 
-  const previewDay = itineraryDays[0] ?? null;
-  const previewStops = useMemo(() => {
-    if (!previewDay) return [];
-    return previewDay.stops
-      .slice(0, 3)
-      .map((st) => ({ stop: st, spot: spotById.get(st.spotId) }))
-      .filter((entry): entry is { stop: ItineraryDay['stops'][number]; spot: BaliSpot } =>
-        Boolean(entry.spot),
+  // Swipeable multi-day itinerary preview state (Day 1, Day 2, ...)
+  const [activeDayIndex, setActiveDayIndex] = useState(0);
+  const dayCarouselRef = useRef<HTMLDivElement | null>(null);
+  const dayDragRef = useRef({
+    active: false,
+    startX: 0,
+    startScrollLeft: 0,
+    didDrag: false,
+  });
+
+  const safeDayIndex =
+    itineraryDays.length > 0 ? Math.min(activeDayIndex, itineraryDays.length - 1) : 0;
+
+  useEffect(() => {
+    if (activeDayIndex >= itineraryDays.length && itineraryDays.length > 0) {
+      setActiveDayIndex(itineraryDays.length - 1);
+    }
+  }, [activeDayIndex, itineraryDays.length]);
+
+  const scrollToDayIndex = (index: number) => {
+    if (itineraryDays.length === 0) return;
+    const clamped = Math.max(0, Math.min(index, itineraryDays.length - 1));
+    setActiveDayIndex(clamped);
+    const el = dayCarouselRef.current;
+    if (el) {
+      el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+    }
+  };
+
+  const handleDayCarouselScroll = () => {
+    const el = dayCarouselRef.current;
+    if (!el || el.clientWidth <= 0) return;
+    const nextIdx = Math.round(el.scrollLeft / el.clientWidth);
+    const clamped = Math.max(0, Math.min(nextIdx, Math.max(0, itineraryDays.length - 1)));
+    if (clamped !== activeDayIndex) {
+      setActiveDayIndex(clamped);
+    }
+  };
+
+  const handleDayMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = dayCarouselRef.current;
+    if (!el || e.button !== 0 || itineraryDays.length <= 1) return;
+    dayDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+      didDrag: false,
+    };
+  };
+
+  const handleDayMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = dayCarouselRef.current;
+    if (!el || !dayDragRef.current.active) return;
+    const dx = e.clientX - dayDragRef.current.startX;
+    if (Math.abs(dx) > 6) {
+      dayDragRef.current.didDrag = true;
+    }
+    if (dayDragRef.current.didDrag) {
+      e.preventDefault();
+      el.scrollLeft = dayDragRef.current.startScrollLeft - dx;
+    }
+  };
+
+  const handleDayMouseUpOrLeave = () => {
+    if (!dayDragRef.current.active) return;
+    const wasDrag = dayDragRef.current.didDrag;
+    dayDragRef.current.active = false;
+    if (wasDrag && dayCarouselRef.current && dayCarouselRef.current.clientWidth > 0) {
+      const snapped = Math.round(
+        dayCarouselRef.current.scrollLeft / dayCarouselRef.current.clientWidth,
       );
-  }, [previewDay, spotById]);
+      scrollToDayIndex(snapped);
+      window.setTimeout(() => {
+        dayDragRef.current.didDrag = false;
+      }, 60);
+    } else {
+      dayDragRef.current.didDrag = false;
+    }
+  };
 
   const translateQuickPhrase = async (rawText: string, targetLang: 'id' | 'ban') => {
     const text = rawText.trim();
@@ -484,18 +577,42 @@ export function HomepageCommandDeck({
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-[#182E25] flex items-start gap-2 text-xs text-[#9BB2A7]">
-          <Sun className="h-3.5 w-3.5 text-[#E5A93B] shrink-0 mt-0.5" aria-hidden="true" />
-          <span className="leading-snug">{baliDayPeriod}</span>
+        <div
+          onMouseEnter={() => setNotePaused(true)}
+          onMouseLeave={() => setNotePaused(false)}
+          className="mt-4 pt-3 border-t border-[#182E25] flex items-center justify-between gap-2.5 text-xs text-[#9BB2A7]"
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <Sun className="h-3.5 w-3.5 text-[#E5A93B] shrink-0 mt-0.5" aria-hidden="true" />
+            <span
+              key={islandNoteIdx}
+              className="leading-snug text-[#B5C8BF] transition-opacity duration-300"
+            >
+              {activeIslandNote}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-mono text-[10px] text-[#668075] tabular-nums">
+              {islandNoteIdx + 1}/{islandNotes.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIslandNoteIdx((prev) => (prev + 1) % islandNotes.length)}
+              aria-label={t.commandDeck.nextIslandNoteAria}
+              className="h-6 w-6 rounded-md bg-[#07110E] border border-[#1E372D] hover:border-[#E5A93B]/60 text-[#8BA398] hover:text-[#E5A93B] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Widget 4: Trip Progress & Itinerary Preview (6 columns) */}
-      <div className="lg:col-span-6 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between">
-        <div>
+      {/* Widget 4: Trip Progress & Swipeable Multi-Day Itinerary Preview (6 columns) */}
+      <div className="lg:col-span-6 rounded-2xl border border-[#1E372D] bg-[#0D1C17] p-5 flex flex-col justify-between min-w-0">
+        <div className="min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#6EE7B7]">
-              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t.commandDeck.tripTitle}</span>
             </div>
             <span className="font-mono text-xs text-[#E5A93B] tabular-nums">
@@ -514,35 +631,142 @@ export function HomepageCommandDeck({
             {t.commandDeck.regionsProgress(visitedRegionsCount, itineraryDays.length)}
           </p>
 
-          <div className="mt-3.5 pt-3 border-t border-[#182E25] space-y-2">
-            <p className="text-[11px] font-medium text-[#B5C4BC] truncate">
-              {previewDay
-                ? `${t.commandDeck.day1Prefix}${previewDay.title}`
-                : t.commandDeck.noPlannedDay}
-            </p>
-            {previewStops.length === 0 ? (
-              <p className="text-xs text-[#7F968B]">{t.commandDeck.emptyStopsHint}</p>
+          {/* Swipeable Day Preview Section */}
+          <div className="mt-3.5 pt-3 border-t border-[#182E25] space-y-2.5">
+            {itineraryDays.length === 0 ? (
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-[#B5C4BC]">
+                  {t.commandDeck.noPlannedDay}
+                </p>
+                <p className="text-xs text-[#7F968B]">{t.commandDeck.emptyStopsHint}</p>
+              </div>
             ) : (
-              previewStops.map(({ stop, spot }) => (
-                <button
-                  key={stop.instanceId}
-                  type="button"
-                  onClick={() => onOpenSpotDetail(spot.id)}
-                  className="w-full flex items-center justify-between gap-2 text-xs text-[#D5E0DA] hover:text-[#E5A93B] transition-colors group cursor-pointer text-left"
+              <>
+                {/* Clickable Day Tabs (1. Gün, 2. Gün, ...) + Left/Right Arrows */}
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-1 overflow-x-auto flex-1 min-w-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {itineraryDays.map((day, idx) => {
+                      const active = idx === safeDayIndex;
+                      return (
+                        <button
+                          key={day.id}
+                          type="button"
+                          onClick={() => scrollToDayIndex(idx)}
+                          aria-pressed={active}
+                          className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'bg-[#173027] text-[#E5A93B] border-[#E5A93B]/60'
+                              : 'bg-[#07110E] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2] hover:border-[#2F5546]'
+                          }`}
+                        >
+                          {t.commandDeck.dayNumberLabel(idx + 1)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {itineraryDays.length > 1 && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => scrollToDayIndex(safeDayIndex - 1)}
+                        disabled={safeDayIndex === 0}
+                        aria-label={t.commandDeck.prevDayAria}
+                        className="h-6 w-6 rounded-md bg-[#07110E] border border-[#1E372D] hover:border-[#325748] text-[#B5C8BF] hover:text-[#F3F5F2] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollToDayIndex(safeDayIndex + 1)}
+                        disabled={safeDayIndex >= itineraryDays.length - 1}
+                        aria-label={t.commandDeck.nextDayAria}
+                        className="h-6 w-6 rounded-md bg-[#07110E] border border-[#1E372D] hover:border-[#325748] text-[#B5C8BF] hover:text-[#F3F5F2] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Horizontal Scroll-Snap Slides for Every Planned Day */}
+                <div
+                  ref={dayCarouselRef}
+                  onScroll={handleDayCarouselScroll}
+                  onMouseDown={handleDayMouseDown}
+                  onMouseMove={handleDayMouseMove}
+                  onMouseUp={handleDayMouseUpOrLeave}
+                  onMouseLeave={handleDayMouseUpOrLeave}
+                  className={`flex overflow-x-auto snap-x snap-mandatory scroll-smooth select-none touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                    itineraryDays.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                  }`}
                 >
-                  <span className="truncate flex items-center gap-2 min-w-0">
-                    <SpotThumb spot={spot} className="h-6 w-9 rounded" />
-                    <span className="font-mono text-[10px] text-[#7F968B] tabular-nums shrink-0">
-                      {stop.timeSlot || '--:--'}
-                    </span>
-                    <span className="truncate">{spot.name}</span>
-                  </span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 shrink-0 text-[#668075] group-hover:text-[#E5A93B]"
-                    aria-hidden="true"
-                  />
-                </button>
-              ))
+                  {itineraryDays.map((day, idx) => {
+                    const dayStops = day.stops
+                      .map((st) => ({ stop: st, spot: spotById.get(st.spotId) }))
+                      .filter(
+                        (entry): entry is { stop: ItineraryDay['stops'][number]; spot: BaliSpot } =>
+                          Boolean(entry.spot),
+                      );
+
+                    return (
+                      <div
+                        key={day.id}
+                        className="w-full shrink-0 snap-start space-y-2 pr-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <p className="font-medium text-[#D5E0DA] truncate">
+                            <span className="font-mono text-[#E5A93B]">
+                              {t.commandDeck.dayNumberLabel(idx + 1)}
+                            </span>
+                            <span aria-hidden="true" className="mx-1.5 text-[#416456]">
+                              ·
+                            </span>
+                            <span>{day.title}</span>
+                          </p>
+                          <span className="font-mono text-[10px] text-[#7F968B] tabular-nums shrink-0">
+                            {day.date
+                              ? `${day.date} · ${t.commandDeck.dayStopsCount(dayStops.length)}`
+                              : t.commandDeck.dayStopsCount(dayStops.length)}
+                          </span>
+                        </div>
+
+                        {dayStops.length === 0 ? (
+                          <p className="text-xs text-[#7F968B] py-2">
+                            {t.commandDeck.emptyDayStopsHint}
+                          </p>
+                        ) : (
+                          <div className="space-y-1.5 max-h-[136px] overflow-y-auto pr-1">
+                            {dayStops.map(({ stop, spot }) => (
+                              <button
+                                key={stop.instanceId}
+                                type="button"
+                                onClick={() => {
+                                  if (dayDragRef.current.didDrag) return;
+                                  onOpenSpotDetail(spot.id);
+                                }}
+                                className="w-full flex items-center justify-between gap-2 text-xs text-[#D5E0DA] hover:text-[#E5A93B] transition-colors group cursor-pointer text-left"
+                              >
+                                <span className="truncate flex items-center gap-2 min-w-0">
+                                  <SpotThumb spot={spot} className="h-6 w-9 rounded" />
+                                  <span className="font-mono text-[10px] text-[#7F968B] tabular-nums shrink-0">
+                                    {stop.timeSlot || '--:--'}
+                                  </span>
+                                  <span className="truncate">{spot.name}</span>
+                                </span>
+                                <ArrowUpRight
+                                  className="h-3.5 w-3.5 shrink-0 text-[#668075] group-hover:text-[#E5A93B]"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         </div>

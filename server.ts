@@ -223,9 +223,11 @@ function parseJsonObjectSafely(raw: string): Record<string, string> | null {
 }
 
 interface BaliConditionZone {
-  id: 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida';
+  id: 'uluwatu' | 'canggu' | 'ubud' | 'nusa-penida' | 'jakarta';
   label: string;
-  regionName: 'Uluwatu' | 'Canggu' | 'Ubud' | 'Nusa Penida';
+  regionName: 'Uluwatu' | 'Canggu' | 'Ubud' | 'Nusa Penida' | null;
+  timeZone: 'Asia/Makassar' | 'Asia/Jakarta';
+  timeZoneAbbr: 'WITA' | 'WIB';
   spotFocus: Record<AppLang, string>;
   lat: number;
   lng: number;
@@ -240,6 +242,8 @@ const BALI_CONDITION_ZONES: Record<BaliConditionZone['id'], BaliConditionZone> =
     id: 'uluwatu',
     label: 'Uluwatu',
     regionName: 'Uluwatu',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
     spotFocus: {
       en: 'Uluwatu Reef & Suluban Cliffs',
       de: 'Uluwatu-Riff & Suluban-Klippen',
@@ -260,6 +264,8 @@ const BALI_CONDITION_ZONES: Record<BaliConditionZone['id'], BaliConditionZone> =
     id: 'canggu',
     label: 'Canggu',
     regionName: 'Canggu',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
     spotFocus: {
       en: 'Batu Bolong & Echo Beach',
       de: 'Batu Bolong & Echo Beach',
@@ -280,6 +286,8 @@ const BALI_CONDITION_ZONES: Record<BaliConditionZone['id'], BaliConditionZone> =
     id: 'ubud',
     label: 'Ubud',
     regionName: 'Ubud',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
     spotFocus: {
       en: 'Central Highlands & Rice Terraces',
       de: 'Zentrales Hochland & Reisterrassen',
@@ -298,6 +306,8 @@ const BALI_CONDITION_ZONES: Record<BaliConditionZone['id'], BaliConditionZone> =
     id: 'nusa-penida',
     label: 'Nusa Penida',
     regionName: 'Nusa Penida',
+    timeZone: 'Asia/Makassar',
+    timeZoneAbbr: 'WITA',
     spotFocus: {
       en: 'Badung Strait & West Cliffs',
       de: 'Badung-Straße & Westklippen',
@@ -312,6 +322,26 @@ const BALI_CONDITION_ZONES: Record<BaliConditionZone['id'], BaliConditionZone> =
       en: 'Check swell height before morning fast-boat crossings from Sanur.',
       de: 'Prüfe die Wellenhöhe vor den morgendlichen Schnellbooten ab Sanur.',
       tr: 'Sanur sabah hızlı tekne geçişlerinden önce dalga yüksekliğini kontrol edin.',
+    },
+  },
+  jakarta: {
+    id: 'jakarta',
+    label: 'Jakarta',
+    regionName: null,
+    timeZone: 'Asia/Jakarta',
+    timeZoneAbbr: 'WIB',
+    spotFocus: {
+      en: 'Central Jakarta & Soekarno-Hatta Transit',
+      de: 'Zentral-Jakarta & Soekarno-Hatta-Transit',
+      tr: 'Merkez Jakarta ve Soekarno-Hatta Geçişi',
+    },
+    lat: -6.2088,
+    lng: 106.8456,
+    isCoastal: false,
+    surfNote: {
+      en: 'Tropical capital weather (WIB, 1 hr behind Bali) — humid days with frequent late-afternoon rain showers.',
+      de: 'Tropisches Hauptstadtwetter (WIB, 1 Std. hinter Bali) – warm-feucht mit häufigen Nachmittagsschauern.',
+      tr: 'Tropikal başkent iklimi (WIB, Bali’den 1 saat geri) — nemli hava ve öğleden sonra kısa sağanaklar sık görülür.',
     },
   },
 };
@@ -379,6 +409,14 @@ function evaluateSurfCondition(
   lang: AppLang,
 ): { rating: string; tone: 'good' | 'fair' | 'caution' | 'inland'; detail: string } {
   if (!zone.isCoastal || waveHeightM === null) {
+    if (zone.id === 'jakarta') {
+      return {
+        rating:
+          lang === 'tr' ? 'Başkent İklimi' : lang === 'de' ? 'Hauptstadtklima' : 'Capital Climate',
+        tone: 'inland',
+        detail: zone.surfNote[lang],
+      };
+    }
     return {
       rating:
         lang === 'tr' ? 'Yayla Havası' : lang === 'de' ? 'Hochland-Klima' : 'Highland Air',
@@ -580,15 +618,16 @@ async function startServer() {
     const timeout = setTimeout(() => controller.abort(), 7000);
 
     try {
+      const encodedTz = encodeURIComponent(zone.timeZone);
       const weatherUrl =
         `https://api.open-meteo.com/v1/forecast?latitude=${zone.lat}&longitude=${zone.lng}` +
         `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m` +
-        `&daily=uv_index_max,sunrise,sunset&timezone=Asia%2FMakassar&forecast_days=1`;
+        `&daily=uv_index_max,sunrise,sunset&timezone=${encodedTz}&forecast_days=1`;
 
       const marineUrl =
         `https://marine-api.open-meteo.com/v1/marine?latitude=${zone.lat}&longitude=${zone.lng}` +
         `&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,sea_surface_temperature` +
-        `&timezone=Asia%2FMakassar&forecast_days=1`;
+        `&timezone=${encodedTz}&forecast_days=1`;
 
       const [weatherRes, marineRes] = await Promise.all([
         fetch(weatherUrl, { signal: controller.signal }),
@@ -669,6 +708,8 @@ async function startServer() {
         zoneId: zone.id,
         label: zone.label,
         regionName: zone.regionName,
+        timeZone: zone.timeZone,
+        timeZoneAbbr: zone.timeZoneAbbr,
         spotFocus: zone.spotFocus[lang],
         isCoastal: zone.isCoastal,
         updatedAt: curr.time || new Date().toISOString(),
