@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "User Profile",
-      "description": "Private traveler profile and saved Bali spot bookmarks owned by an authenticated user.",
+      "description": "Private traveler profile, favorite Bali spots, planner bookmarks, and trip preferences owned by an authenticated member.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -16,11 +16,41 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 120,
-          "description": "Traveler display name."
+          "description": "Member display name."
         },
         "savedSpotIds": {
           "type": "array",
-          "description": "Bounded list (max 100) of saved Bali spot IDs for itinerary planning."
+          "description": "Bounded list (max 200) of saved Bali spot IDs for itinerary planning."
+        },
+        "favoriteSpotIds": {
+          "type": "array",
+          "description": "Bounded list (max 200) of favorited Bali spot IDs."
+        },
+        "travelBio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Member's personal Bali trip note or goal."
+        },
+        "preferredRegion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Optional preferred Bali region."
+        },
+        "tripStartDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Optional planned Bali trip start date in YYYY-MM-DD format."
+        },
+        "tripEndDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Optional planned Bali trip end date in YYYY-MM-DD format."
         },
         "createdAt": {
           "type": "string",
@@ -109,11 +139,29 @@
         },
         "region": {
           "type": "string",
-          "enum": ["Uluwatu", "Ubud", "Canggu", "Seminyak", "Nusa Penida", "East Bali", "North & Kintamani"]
+          "enum": [
+            "Uluwatu",
+            "Ubud",
+            "Canggu",
+            "Seminyak",
+            "Nusa Penida",
+            "East Bali",
+            "North & Kintamani",
+            "Sanur & Nusa Dua",
+            "West Bali & Tabanan"
+          ]
         },
         "category": {
           "type": "string",
-          "enum": ["Beaches & Surf", "Beach Clubs", "Temples", "Waterfalls & Nature", "Warungs & Cafes", "Markets & Hidden Gems"]
+          "enum": [
+            "Beaches & Surf",
+            "Beach Clubs",
+            "Temples",
+            "Waterfalls & Nature",
+            "Fine Dining & Restaurants",
+            "Warungs & Cafes",
+            "Markets & Hidden Gems"
+          ]
         },
         "shortDescription": {
           "type": "string",
@@ -297,7 +345,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Owner-only traveler profile document storing saved Bali spot IDs and display name."
+      "description": "Owner-only member profile document storing favorites, saved Bali spot IDs, display name, and trip preferences."
     },
     "/users/{userId}/visitedSpots/{spotId}": {
       "schema": { "$ref": "#/entities/VisitedSpot" },

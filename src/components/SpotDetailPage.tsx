@@ -8,6 +8,7 @@ import {
   Clock,
   Compass,
   ExternalLink,
+  Heart,
   Landmark,
   MapPin,
   Mountain,
@@ -38,11 +39,13 @@ interface SpotDetailPageProps {
   allSpots: BaliSpot[];
   visited: Record<string, VisitedRecord>;
   savedSpotIds: string[];
+  favoriteSpotIds: string[];
   itineraryDays: ItineraryDay[];
   onBack: () => void;
   onOpenSpotDetail: (spotId: string) => void;
   onToggleVisited: (spotId: string) => void;
   onToggleSaved: (spotId: string) => void;
+  onToggleFavorite: (spotId: string) => void;
   onAddSpotToDay: (dayId: string, spotId: string) => void;
 }
 
@@ -51,11 +54,13 @@ export function SpotDetailPage({
   allSpots,
   visited,
   savedSpotIds,
+  favoriteSpotIds,
   itineraryDays,
   onBack,
   onOpenSpotDetail,
   onToggleVisited,
   onToggleSaved,
+  onToggleFavorite,
   onAddSpotToDay,
 }: SpotDetailPageProps) {
   const { lang, t } = useLanguage();
@@ -83,6 +88,7 @@ export function SpotDetailPage({
 
   const isVisited = Boolean(visited[spot.id]);
   const isSaved = savedSpotIds.includes(spot.id);
+  const isFavorite = favoriteSpotIds.includes(spot.id);
   const googleMapsUrl = getGoogleMapsSpotUrl(spot);
 
   const handleSpeakPhrase = async () => {
@@ -189,6 +195,23 @@ export function SpotDetailPage({
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
                   <span>{isVisited ? t.spotDetail.markedVisited : t.spotDetail.markVisited}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(spot.id)}
+                  aria-pressed={isFavorite}
+                  className={`inline-flex items-center gap-1.5 px-4 py-3 text-sm font-semibold rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isFavorite
+                      ? 'border-[#FB7185]/60 bg-[#2A1219] text-[#FDA4AF]'
+                      : 'border-[#244236] bg-[#0D1C17] text-[#C8D6CF] hover:text-[#FDA4AF] hover:border-[#FB7185]/50'
+                  }`}
+                >
+                  <Heart
+                    className={`h-4 w-4 ${isFavorite ? 'fill-current text-[#FB7185]' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{isFavorite ? t.common.favorited : t.common.favorite}</span>
                 </button>
 
                 <button

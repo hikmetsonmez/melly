@@ -1,4 +1,19 @@
-export type NavSection = 'explore' | 'translator' | 'itinerary' | 'visited' | 'emergency';
+export type NavSection =
+  | 'explore'
+  | 'translator'
+  | 'itinerary'
+  | 'visited'
+  | 'emergency'
+  | 'member';
+
+export interface MemberProfile {
+  displayName: string;
+  travelBio: string;
+  preferredRegion: BaliRegion | '';
+  tripStartDate: string; // YYYY-MM-DD or ''
+  tripEndDate: string; // YYYY-MM-DD or ''
+  createdAt?: string;
+}
 
 export type BaliRegion =
   | 'Uluwatu'

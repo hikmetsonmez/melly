@@ -1,6 +1,7 @@
 import type {
   BaliSpot,
   ItineraryDay,
+  MemberProfile,
   SavedTranslation,
   VisitedRecord,
 } from '../types/bali';
@@ -8,6 +9,8 @@ import type {
 const KEYS = {
   VISITED: 'dewata_visited_v1',
   SAVED_SPOT_IDS: 'dewata_saved_spot_ids_v1',
+  FAVORITE_SPOT_IDS: 'dewata_favorite_spot_ids_v1',
+  MEMBER_PROFILE: 'dewata_member_profile_v1',
   CUSTOM_SPOTS: 'dewata_custom_spots_v1',
   ITINERARY: 'dewata_itinerary_v1',
   TRANSLATIONS: 'dewata_saved_translations_v1',
@@ -40,6 +43,20 @@ export const DEFAULT_SAVED_SPOT_IDS: string[] = [
   'sidemen-rice-valley',
   'diamond-beach-penida',
 ];
+
+export const DEFAULT_FAVORITE_SPOT_IDS: string[] = [
+  'uluwatu-temple',
+  'tegallalang-rice-terraces',
+  'diamond-beach-penida',
+];
+
+export const DEFAULT_MEMBER_PROFILE: MemberProfile = {
+  displayName: '',
+  travelBio: '',
+  preferredRegion: '',
+  tripStartDate: '',
+  tripEndDate: '',
+};
 
 export const DEFAULT_ITINERARY_DAYS: ItineraryDay[] = [
   {
@@ -102,6 +119,25 @@ export function loadSavedSpotIds(): string[] {
 
 export function saveSavedSpotIds(ids: string[]): void {
   safeWrite(KEYS.SAVED_SPOT_IDS, ids);
+}
+
+export function loadFavoriteSpotIds(): string[] {
+  return safeRead<string[]>(KEYS.FAVORITE_SPOT_IDS, DEFAULT_FAVORITE_SPOT_IDS);
+}
+
+export function saveFavoriteSpotIds(ids: string[]): void {
+  safeWrite(KEYS.FAVORITE_SPOT_IDS, ids);
+}
+
+export function loadMemberProfile(): MemberProfile {
+  return {
+    ...DEFAULT_MEMBER_PROFILE,
+    ...safeRead<Partial<MemberProfile>>(KEYS.MEMBER_PROFILE, {}),
+  };
+}
+
+export function saveMemberProfile(profile: MemberProfile): void {
+  safeWrite(KEYS.MEMBER_PROFILE, profile);
 }
 
 export function loadCustomSpots(): BaliSpot[] {

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Clock,
   Compass,
+  Heart,
   Plus,
   X,
 } from 'lucide-react';
@@ -36,9 +37,11 @@ interface ExploreSectionProps {
   spots: BaliSpot[];
   visited: Record<string, VisitedRecord>;
   savedSpotIds: string[];
+  favoriteSpotIds: string[];
   itineraryDays: ItineraryDay[];
   onToggleVisited: (spotId: string) => void;
   onToggleSaved: (spotId: string) => void;
+  onToggleFavorite: (spotId: string) => void;
   onAddSpotToDay: (dayId: string, spotId: string) => void;
   onAddCustomSpot: (spot: BaliSpot) => void;
   onNavigate: (section: NavSection) => void;
@@ -49,9 +52,11 @@ export function ExploreSection({
   spots,
   visited,
   savedSpotIds,
+  favoriteSpotIds,
   itineraryDays,
   onToggleVisited,
   onToggleSaved,
+  onToggleFavorite,
   onAddSpotToDay,
   onAddCustomSpot,
   onNavigate,
@@ -589,17 +594,41 @@ export function ExploreSection({
                 >
                   {leadSpot && (
                     <article className="group md:col-span-2 overflow-hidden rounded-2xl border border-[#244236] bg-[#0D1C17] hover:border-[#E5A93B]/60 transition-colors grid grid-cols-1 sm:grid-cols-12">
-                      <button
-                        type="button"
-                        onClick={() => onOpenSpotDetail(leadSpot.id)}
-                        aria-label={`${leadSpot.name} — ${t.explore.inspectSpot}`}
-                        className="sm:col-span-6 block h-full text-left cursor-pointer"
-                      >
-                        <SpotMedia
-                          spot={leadSpot}
-                          aspectClass="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[280px]"
-                        />
-                      </button>
+                      <div className="sm:col-span-6 relative">
+                        <button
+                          type="button"
+                          onClick={() => onOpenSpotDetail(leadSpot.id)}
+                          aria-label={`${leadSpot.name} — ${t.explore.inspectSpot}`}
+                          className="block w-full h-full text-left cursor-pointer"
+                        >
+                          <SpotMedia
+                            spot={leadSpot}
+                            aspectClass="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[280px]"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(leadSpot.id)}
+                          aria-pressed={favoriteSpotIds.includes(leadSpot.id)}
+                          aria-label={`${leadSpot.name} — ${
+                            favoriteSpotIds.includes(leadSpot.id)
+                              ? t.common.favorited
+                              : t.common.favorite
+                          }`}
+                          className={`absolute top-3 right-3 h-9 w-9 rounded-xl border backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer ${
+                            favoriteSpotIds.includes(leadSpot.id)
+                              ? 'bg-[#2A1219]/90 border-[#FB7185]/60 text-[#FB7185]'
+                              : 'bg-[#07110E]/75 border-[#254438] text-[#D5E0DA] hover:text-[#FB7185] hover:border-[#FB7185]/50'
+                          }`}
+                        >
+                          <Heart
+                            className={`h-4 w-4 ${
+                              favoriteSpotIds.includes(leadSpot.id) ? 'fill-current' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
 
                       <div className="sm:col-span-6 p-5 sm:p-6 flex flex-col justify-between">
                         <div>
@@ -713,20 +742,41 @@ export function ExploreSection({
                   {restSpots.map((spot) => {
                     const isVisited = Boolean(visited[spot.id]);
                     const isSaved = savedSpotIds.includes(spot.id);
+                    const isFavorite = favoriteSpotIds.includes(spot.id);
 
                     return (
                       <article
                         key={spot.id}
                         className="group flex flex-col overflow-hidden rounded-2xl border border-[#1E372D] bg-[#0D1C17] hover:border-[#325949] transition-colors"
                       >
-                        <button
-                          type="button"
-                          onClick={() => onOpenSpotDetail(spot.id)}
-                          aria-label={`${spot.name} — ${t.explore.inspectSpot}`}
-                          className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          <SpotMedia spot={spot} aspectClass="aspect-[16/10]" />
-                        </button>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => onOpenSpotDetail(spot.id)}
+                            aria-label={`${spot.name} — ${t.explore.inspectSpot}`}
+                            className="block w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+                          >
+                            <SpotMedia spot={spot} aspectClass="aspect-[16/10]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onToggleFavorite(spot.id)}
+                            aria-pressed={isFavorite}
+                            aria-label={`${spot.name} — ${
+                              isFavorite ? t.common.favorited : t.common.favorite
+                            }`}
+                            className={`absolute top-2.5 right-2.5 h-8 w-8 rounded-lg border backdrop-blur-sm flex items-center justify-center transition-colors cursor-pointer ${
+                              isFavorite
+                                ? 'bg-[#2A1219]/90 border-[#FB7185]/60 text-[#FB7185]'
+                                : 'bg-[#07110E]/75 border-[#254438] text-[#D5E0DA] hover:text-[#FB7185] hover:border-[#FB7185]/50'
+                            }`}
+                          >
+                            <Heart
+                              className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
 
                         <div className="flex flex-1 flex-col p-5">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-[#8BA398]">

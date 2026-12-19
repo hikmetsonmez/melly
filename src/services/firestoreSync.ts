@@ -18,6 +18,7 @@ import type {
   BaliSpot,
   ItineraryDay,
   ItineraryStop,
+  MemberProfile,
   SavedTranslation,
   SpotCategory,
   VisitedRecord,
@@ -52,9 +53,16 @@ function normalizeRegion(raw: unknown): BaliRegion {
   if (typeof raw === 'string' && VALID_REGIONS.has(raw as BaliRegion)) {
     return raw as BaliRegion;
   }
-  if (raw === 'Tabanan') return 'Canggu';
+  if (raw === 'Tabanan') return 'West Bali & Tabanan';
   if (raw === 'North Bali' || raw === 'Kintamani') return 'North & Kintamani';
   return 'Uluwatu';
+}
+
+function normalizeOptionalRegion(raw: unknown): BaliRegion | '' {
+  if (typeof raw === 'string' && VALID_REGIONS.has(raw as BaliRegion)) {
+    return raw as BaliRegion;
+  }
+  return '';
 }
 
 function normalizeCategory(raw: unknown): SpotCategory {
@@ -91,8 +99,20 @@ function sanitizeStops(stops: ItineraryStop[]): ItineraryStop[] {
   }));
 }
 
-export interface CloudTripSnapshot {
+export interface GuestTripSeed {
   savedSpotIds: string[];
+  favoriteSpotIds: string[];
+  visited: Record<string, VisitedRecord>;
+  customSpots: BaliSpot[];
+  itineraryDays: ItineraryDay[];
+  savedTranslations: SavedTranslation[];
+  profile: MemberProfile;
+}
+
+export interface CloudTripSnapshot {
+  profile: MemberProfile;
+  savedSpotIds: string[];
+  favoriteSpotIds: string[];
   visited: Record<string, VisitedRecord>;
   customSpots: BaliSpot[];
   itineraryDays: ItineraryDay[];
@@ -102,8 +122,7 @@ export interface CloudTripSnapshot {
 
 export async function ensureUserProfileAndLoad(
   user: User,
-  fallbackSavedSpotIds: string[],
-  fallbackDays: ItineraryDay[],
+  guestSeed: GuestTripSeed,
 ): Promise<CloudTripSnapshot> {
   const uid = user.uid;
   const userDocPath = `users/${uid}`;
@@ -111,33 +130,97 @@ export async function ensureUserProfileAndLoad(
 
   let isNewProfile = false;
   let savedSpotIds: string[] = [];
+  let favoriteSpotIds: string[] = [];
+  let profile: MemberProfile = {
+    displayName: clampString(
+      user.displayName || guestSeed.profile.displayName || user.email?.split('@')[0] || 'Bali Member',
+      120,
+    ),
+    travelBio: '',
+    preferredRegion: '',
+    tripStartDate: '',
+    tripEndDate: '',
+  };
 
   try {
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
       isNewProfile = true;
-      savedSpotIds = fallbackSavedSpotIds.map(sanitizeId).slice(0, 200);
+      savedSpotIds = Array.from(new Set(guestSeed.savedSpotIds.map(sanitizeId))).slice(0, 200);
+      favoriteSpotIds = Array.from(new Set(guestSeed.favoriteSpotIds.map(sanitizeId))).slice(0, 200);
+      const initialDisplayName =
+        clampString(
+          user.displayName ||
+            guestSeed.profile.displayName ||
+            user.email?.split('@')[0] ||
+            'Bali Member',
+          120,
+        ) || 'Bali Member';
+      const initialBio = clampString(guestSeed.profile.travelBio || '', 240);
+      const initialRegion = normalizeOptionalRegion(guestSeed.profile.preferredRegion);
+      const initialStart = sanitizeDate(guestSeed.profile.tripStartDate || '', false);
+      const initialEnd = sanitizeDate(guestSeed.profile.tripEndDate || '', false);
+
       await setDoc(userRef, {
         ownerId: uid,
-        displayName: clampString(user.displayName || 'Bali Traveler', 120),
+        displayName: initialDisplayName,
         savedSpotIds,
+        favoriteSpotIds,
+        travelBio: initialBio,
+        preferredRegion: initialRegion,
+        tripStartDate: initialStart,
+        tripEndDate: initialEnd,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+
+      profile = {
+        displayName: initialDisplayName,
+        travelBio: initialBio,
+        preferredRegion: initialRegion,
+        tripStartDate: initialStart,
+        tripEndDate: initialEnd,
+        createdAt: new Date().toISOString(),
+      };
     } else {
       const data = snap.data();
+      const createdAtTs = data.createdAt as { toDate?: () => Date } | undefined;
       savedSpotIds = Array.isArray(data.savedSpotIds)
         ? (data.savedSpotIds as string[]).filter((s) => typeof s === 'string').slice(0, 200)
         : [];
+      favoriteSpotIds = Array.isArray(data.favoriteSpotIds)
+        ? (data.favoriteSpotIds as string[]).filter((s) => typeof s === 'string').slice(0, 200)
+        : [];
+      profile = {
+        displayName:
+          typeof data.displayName === 'string' && data.displayName.trim().length > 0
+            ? data.displayName
+            : user.displayName || user.email?.split('@')[0] || 'Bali Member',
+        travelBio: typeof data.travelBio === 'string' ? data.travelBio : '',
+        preferredRegion: normalizeOptionalRegion(data.preferredRegion),
+        tripStartDate: typeof data.tripStartDate === 'string' ? data.tripStartDate : '',
+        tripEndDate: typeof data.tripEndDate === 'string' ? data.tripEndDate : '',
+        createdAt: createdAtTs?.toDate ? createdAtTs.toDate().toISOString() : undefined,
+      };
     }
   } catch (err) {
     handleFirestoreError(err, isNewProfile ? OperationType.CREATE : OperationType.GET, userDocPath);
   }
 
-  // If brand-new cloud profile, seed starter itinerary days once
-  if (isNewProfile && fallbackDays.length > 0) {
-    for (let i = 0; i < Math.min(fallbackDays.length, 5); i++) {
-      await upsertItineraryDayDoc(uid, fallbackDays[i], i, true);
+  // If brand-new cloud profile, migrate any local guest progress once
+  if (isNewProfile) {
+    for (let i = 0; i < Math.min(guestSeed.itineraryDays.length, 10); i++) {
+      await upsertItineraryDayDoc(uid, guestSeed.itineraryDays[i], i, true);
+    }
+    const visitedEntries = Object.values(guestSeed.visited).slice(0, 100);
+    for (const rec of visitedEntries) {
+      await createVisitedSpotDoc(uid, rec);
+    }
+    for (const custom of guestSeed.customSpots.slice(0, 30)) {
+      await createCustomSpotDoc(uid, custom);
+    }
+    for (const tr of guestSeed.savedTranslations.slice(0, 30)) {
+      await createSavedTranslationDoc(uid, tr);
     }
   }
 
@@ -277,7 +360,9 @@ export async function ensureUserProfileAndLoad(
   savedTranslations.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return {
+    profile,
     savedSpotIds,
+    favoriteSpotIds,
     visited,
     customSpots,
     itineraryDays,
@@ -290,7 +375,35 @@ export async function syncSavedSpotIds(uid: string, savedSpotIds: string[]): Pro
   const path = `users/${uid}`;
   try {
     await updateDoc(doc(db, 'users', uid), {
-      savedSpotIds: savedSpotIds.map(sanitizeId).slice(0, 200),
+      savedSpotIds: Array.from(new Set(savedSpotIds.map(sanitizeId))).slice(0, 200),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function syncFavoriteSpotIds(uid: string, favoriteSpotIds: string[]): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      favoriteSpotIds: Array.from(new Set(favoriteSpotIds.map(sanitizeId))).slice(0, 200),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function syncMemberProfile(uid: string, profile: MemberProfile): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: clampString(profile.displayName || 'Bali Member', 120) || 'Bali Member',
+      travelBio: clampString(profile.travelBio || '', 240),
+      preferredRegion: normalizeOptionalRegion(profile.preferredRegion),
+      tripStartDate: sanitizeDate(profile.tripStartDate || '', false),
+      tripEndDate: sanitizeDate(profile.tripEndDate || '', false),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {

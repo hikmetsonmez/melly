@@ -25,6 +25,8 @@ export interface UiTranslationSchema {
     myTrip: string;
     visited: string;
     emergency: string;
+    memberPanel: string;
+    favorites: string;
     visitedSub: string;
     emergencySub: string;
     swipeHint: string;
@@ -39,6 +41,8 @@ export interface UiTranslationSchema {
     cancel: string;
     save: string;
     saved: string;
+    favorite: string;
+    favorited: string;
     all: string;
     copy: string;
     copied: string;
@@ -456,6 +460,104 @@ export interface UiTranslationSchema {
     reloadBtn: string;
     fallbackError: string;
   };
+  authModal: {
+    kicker: string;
+    loginTitle: string;
+    registerTitle: string;
+    resetTitle: string;
+    loginSubtitle: string;
+    registerSubtitle: string;
+    resetSubtitle: string;
+    tabLogin: string;
+    tabRegister: string;
+    nameLabel: string;
+    nameOptional: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    passwordHint: string;
+    rememberMe: string;
+    submitLogin: string;
+    submitRegister: string;
+    submitReset: string;
+    submitting: string;
+    forgotPasswordBtn: string;
+    backToLoginBtn: string;
+    resetSuccess: string;
+    cloudPromise: string;
+    showPasswordAria: string;
+    hidePasswordAria: string;
+    providerDisabledTitle: string;
+    providerDisabledBody: string;
+    providerDisabledLink: string;
+    errInvalidEmail: string;
+    errWeakPassword: string;
+    errEmailInUse: string;
+    errInvalidCredentials: string;
+    errTooManyRequests: string;
+    errGeneric: string;
+  };
+  memberPanel: {
+    kicker: string;
+    guestBannerTitle: string;
+    guestBannerBody: string;
+    guestLoginBtn: string;
+    guestRegisterBtn: string;
+    cloudActiveBadge: string;
+    memberSince: (date: string) => string;
+    signOutBtn: string;
+    statFavorites: string;
+    statVisited: string;
+    statItineraryDays: string;
+    statSavedItems: string;
+    statStopsSub: (stops: number) => string;
+    statExplorePctSub: (pct: number) => string;
+    statSavedSub: (translations: number, custom: number) => string;
+    tabFavorites: string;
+    tabOverview: string;
+    tabProfile: string;
+    favoritesTitle: string;
+    favoritesSubtitle: string;
+    favoritesSearchPlaceholder: string;
+    favoritesEmptyTitle: string;
+    favoritesEmptyBody: string;
+    favoritesExploreBtn: string;
+    favoritesQuickPickTitle: string;
+    removeFavorite: string;
+    addToDaySelect: string;
+    addedToDayToast: (dayTitle: string) => string;
+    overviewResumeTitle: string;
+    overviewResumeSubtitle: string;
+    overviewItineraryTitle: string;
+    overviewOpenItinerary: string;
+    overviewRegionsTitle: string;
+    overviewRegionCounts: (favs: number, visited: number, total: number) => string;
+    overviewSavedPhrasesTitle: string;
+    overviewOpenTranslator: string;
+    overviewCustomSpotsTitle: string;
+    overviewNoCustomSpots: string;
+    overviewNoPhrases: string;
+    profileTitle: string;
+    profileSubtitle: string;
+    displayNameLabel: string;
+    travelBioLabel: string;
+    travelBioPlaceholder: string;
+    preferredRegionLabel: string;
+    preferredRegionNone: string;
+    tripStartLabel: string;
+    tripEndLabel: string;
+    saveProfileBtn: string;
+    savingProfileBtn: string;
+    profileSavedToast: string;
+    securitySectionTitle: string;
+    accountEmailLabel: string;
+    sendResetBtn: string;
+    resetSentToast: string;
+    exportBackupBtn: string;
+    exportBackupHint: string;
+  };
 }
 
 export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
@@ -464,8 +566,8 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       name: 'For Melly',
       pageTitle: 'For Melly — Bali Travel Companion',
       footerTagline: 'Bali, Indonesia Travel Guide',
-      syncedWithGoogle: 'Synced with your Google account',
-      signInToSync: 'Sign in with Google to sync across devices',
+      syncedWithGoogle: 'Synced with your member account',
+      signInToSync: 'Sign in with email to sync across devices',
       emergency112: 'Emergency 112',
     },
     nav: {
@@ -477,6 +579,8 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       myTrip: 'My Trip',
       visited: 'Visited',
       emergency: 'Emergency',
+      memberPanel: 'Member Panel',
+      favorites: 'Favorites',
       visitedSub: 'Journal & ratings',
       emergencySub: 'Offline 112 & hospitals',
       swipeHint: 'Slide or tap to switch',
@@ -484,13 +588,15 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       signingIn: 'Signing in...',
       signingOut: 'Signing out...',
       signOutPrefix: 'Sign Out',
-      accountFallback: 'Account',
+      accountFallback: 'Member',
     },
     common: {
       close: 'Close',
       cancel: 'Cancel',
       save: 'Save',
       saved: 'Saved',
+      favorite: 'Favorite',
+      favorited: 'Favorited',
       all: 'All',
       copy: 'Copy',
       copied: 'Copied',
@@ -503,9 +609,9 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       syncing: 'Syncing your Bali travel data...',
       quotaBannerPre: 'Google Maps API quota exceeded. To connect your own Google Cloud project, view the ',
       quotaBannerLink: 'Google Maps AI Studio guide',
-      authPopupBlocked: 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.',
-      authNetworkError: 'Could not reach Google Sign-In. Please check your connection and try again.',
-      authGenericError: 'Could not sign in with Google.',
+      authPopupBlocked: 'Please allow authentication to complete and try again.',
+      authNetworkError: 'Could not reach the account service. Please check your connection and try again.',
+      authGenericError: 'Could not complete sign in.',
       syncQuotaError: 'Daily free cloud quota reached. Local offline saving continues automatically; cloud quota resets daily.',
       syncPermissionError: 'Could not verify cloud sync permissions. Please sign out and sign in again.',
       syncGenericError: 'Could not sync with cloud storage.',
@@ -960,6 +1066,104 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       reloadBtn: 'Reload For Melly',
       fallbackError: 'An unexpected error occurred.',
     },
+    authModal: {
+      kicker: 'For Melly · Member Access',
+      loginTitle: 'Welcome back to your Bali plan',
+      registerTitle: 'Create your member account',
+      resetTitle: 'Reset your password',
+      loginSubtitle: 'Sign in with your email and password to resume your favorites, itinerary, and visited journal.',
+      registerSubtitle: 'Register with just your email and password — all your favorites, plans, and notes sync automatically.',
+      resetSubtitle: 'Enter your email address and we will send you a password reset link.',
+      tabLogin: 'Sign In',
+      tabRegister: 'Create Account',
+      nameLabel: 'Display Name',
+      nameOptional: 'optional',
+      namePlaceholder: 'e.g. Melly',
+      emailLabel: 'Email Address',
+      emailPlaceholder: 'name@example.com',
+      passwordLabel: 'Password',
+      passwordPlaceholder: 'At least 6 characters',
+      passwordHint: 'Minimum 6 characters. Your session stays remembered on this device.',
+      rememberMe: 'Keep me signed in on this device',
+      submitLogin: 'Sign In to Member Panel',
+      submitRegister: 'Create Member Account',
+      submitReset: 'Send Reset Link',
+      submitting: 'Please wait...',
+      forgotPasswordBtn: 'Forgot password?',
+      backToLoginBtn: 'Back to Sign In',
+      resetSuccess: 'Password reset link sent. Please check your inbox.',
+      cloudPromise: 'Your favorites, daily itineraries, visited ratings, custom spots, and saved phrases are stored securely in your personal cloud vault.',
+      showPasswordAria: 'Show password',
+      hidePasswordAria: 'Hide password',
+      providerDisabledTitle: 'Enable Email/Password in Firebase Console',
+      providerDisabledBody: 'Email/Password sign-in is not yet switched on in your Firebase project. Open Firebase Authentication → Sign-in method → Enable Email/Password, then click Submit again.',
+      providerDisabledLink: 'Open Firebase Sign-in Providers',
+      errInvalidEmail: 'Please enter a valid email address.',
+      errWeakPassword: 'Password must be at least 6 characters long.',
+      errEmailInUse: 'An account with this email already exists. Switch to Sign In instead.',
+      errInvalidCredentials: 'Incorrect email or password. Please check your details and try again.',
+      errTooManyRequests: 'Too many attempts. Please wait a moment before trying again.',
+      errGeneric: 'Could not complete authentication. Please try again.',
+    },
+    memberPanel: {
+      kicker: 'Member Dashboard',
+      guestBannerTitle: 'Save your Bali favorites & trip data permanently',
+      guestBannerBody: 'Sign in or create a quick account with your email and password so your favorites, daily schedule, visited ratings, and saved phrases stay synced wherever you log in.',
+      guestLoginBtn: 'Sign In',
+      guestRegisterBtn: 'Create Account',
+      cloudActiveBadge: 'Cloud Sync Active',
+      memberSince: (date) => `Member since ${date}`,
+      signOutBtn: 'Sign Out',
+      statFavorites: 'Favorite Spots',
+      statVisited: 'Visited Places',
+      statItineraryDays: 'Planned Days',
+      statSavedItems: 'Phrases & Custom',
+      statStopsSub: (stops) => `${stops} scheduled stops`,
+      statExplorePctSub: (pct) => `${pct}% of island explored`,
+      statSavedSub: (translations, custom) => `${translations} phrases · ${custom} custom`,
+      tabFavorites: 'Favorites',
+      tabOverview: 'Overview & Resume',
+      tabProfile: 'Profile & Settings',
+      favoritesTitle: 'Your Favorite Bali Spots',
+      favoritesSubtitle: 'Quickly access your hearted temples, beaches, restaurants, and add them straight to any trip day.',
+      favoritesSearchPlaceholder: 'Search your favorites...',
+      favoritesEmptyTitle: 'No favorite spots yet',
+      favoritesEmptyBody: 'Tap the heart icon on any Bali place to build your personal shortlist.',
+      favoritesExploreBtn: 'Explore 114 Bali Spots',
+      favoritesQuickPickTitle: 'Popular picks to add to Favorites',
+      removeFavorite: 'Remove favorite',
+      addToDaySelect: 'Add to day...',
+      addedToDayToast: (dayTitle) => `Added to "${dayTitle}"`,
+      overviewResumeTitle: 'Pick Up Right Where You Left Off',
+      overviewResumeSubtitle: 'Every change to your favorites, itinerary days, visited journal, and translations is stored in your account.',
+      overviewItineraryTitle: 'Active Daily Itinerary',
+      overviewOpenItinerary: 'Open Itinerary Planner',
+      overviewRegionsTitle: 'Bali Region Progress (9 Regions)',
+      overviewRegionCounts: (favs, visited, total) => `${favs} fav · ${visited}/${total} visited`,
+      overviewSavedPhrasesTitle: 'Saved Phrases',
+      overviewOpenTranslator: 'Open Translator',
+      overviewCustomSpotsTitle: 'Your Custom Spots',
+      overviewNoCustomSpots: 'No custom places added yet.',
+      overviewNoPhrases: 'No saved phrases yet.',
+      profileTitle: 'Member Profile & Trip Preferences',
+      profileSubtitle: 'Personalize your traveler profile and planned Bali trip window.',
+      displayNameLabel: 'Display Name',
+      travelBioLabel: 'Trip Goal / Personal Note',
+      travelBioPlaceholder: 'e.g. Autumn Bali surf, temples & Ubud culinary route',
+      preferredRegionLabel: 'Favorite Bali Region',
+      preferredRegionNone: 'Not selected',
+      tripStartLabel: 'Trip Start Date',
+      tripEndLabel: 'Trip End Date',
+      saveProfileBtn: 'Save Profile Changes',
+      savingProfileBtn: 'Saving...',
+      profileSavedToast: 'Profile synced to your account.',
+      securitySectionTitle: 'Account & Backup',
+      accountEmailLabel: 'Registered Email',
+      sendResetBtn: 'Send Password Reset Email',
+      resetSentToast: 'Password reset link sent to your email.',
+      exportBackupBtn: 'Download Trip Backup (JSON)',
+      exportBackupHint: 'Export a copy of all your favorites, itinerary days, visited notes, and saved phrases.',
+    },
   },
 
   de: {
@@ -967,8 +1171,8 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       name: 'For Melly',
       pageTitle: 'For Melly — Bali Reiseführer',
       footerTagline: 'Bali, Indonesien Reiseführer',
-      syncedWithGoogle: 'Mit deinem Google-Konto synchronisiert',
-      signInToSync: 'Mit Google anmelden für Geräte-Sync',
+      syncedWithGoogle: 'Mit deinem Mitgliedskonto synchronisiert',
+      signInToSync: 'Mit E-Mail anmelden für Geräte-Sync',
       emergency112: 'Notruf 112',
     },
     nav: {
@@ -980,6 +1184,8 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       myTrip: 'Meine Reise',
       visited: 'Besucht',
       emergency: 'Notfall',
+      memberPanel: 'Mitgliederbereich',
+      favorites: 'Favoriten',
       visitedSub: 'Tagebuch & Bewertungen',
       emergencySub: 'Offline 112 & Kliniken',
       swipeHint: 'Wischen oder tippen',
@@ -987,13 +1193,15 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       signingIn: 'Anmeldung...',
       signingOut: 'Abmeldung...',
       signOutPrefix: 'Abmelden',
-      accountFallback: 'Konto',
+      accountFallback: 'Mitglied',
     },
     common: {
       close: 'Schließen',
       cancel: 'Abbrechen',
       save: 'Merken',
       saved: 'Gemerkt',
+      favorite: 'Favorit',
+      favorited: 'Favorisiert',
       all: 'Alle',
       copy: 'Kopieren',
       copied: 'Kopiert',
@@ -1006,9 +1214,9 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       syncing: 'Deine Bali-Reisedaten werden synchronisiert...',
       quotaBannerPre: 'Google Maps API-Kontingent erreicht. Um dein eigenes Google Cloud-Projekt zu verbinden, sieh dir den ',
       quotaBannerLink: 'Google Maps AI Studio Leitfaden an',
-      authPopupBlocked: 'Dein Browser hat das Google-Anmeldefenster blockiert. Bitte erlaube Pop-ups für diese Seite.',
-      authNetworkError: 'Google-Anmeldung nicht erreichbar. Bitte prüfe deine Internetverbindung.',
-      authGenericError: 'Anmeldung mit Google fehlgeschlagen.',
+      authPopupBlocked: 'Bitte erlaube den Anmeldevorgang und versuche es erneut.',
+      authNetworkError: 'Kontodienst nicht erreichbar. Bitte prüfe deine Internetverbindung.',
+      authGenericError: 'Anmeldung fehlgeschlagen.',
       syncQuotaError: 'Tägliches kostenloses Cloud-Kontingent erreicht. Lokales Speichern läuft offline weiter.',
       syncPermissionError: 'Cloud-Synchronisierungsrechte konnten nicht geprüft werden. Bitte erneut anmelden.',
       syncGenericError: 'Synchronisierung mit der Cloud fehlgeschlagen.',
@@ -1463,6 +1671,104 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       reloadBtn: 'For Melly neu laden',
       fallbackError: 'Ein unerwarteter Fehler ist aufgetreten.',
     },
+    authModal: {
+      kicker: 'For Melly · Mitgliederzugang',
+      loginTitle: 'Willkommen zurück bei deiner Bali-Reise',
+      registerTitle: 'Mitgliedskonto erstellen',
+      resetTitle: 'Passwort zurücksetzen',
+      loginSubtitle: 'Melde dich mit E-Mail und Passwort an, um genau dort weiterzumachen, wo du aufgehört hast.',
+      registerSubtitle: 'Registriere dich einfach mit E-Mail und Passwort – Favoriten, Routen und Notizen werden automatisch gespeichert.',
+      resetSubtitle: 'Gib deine E-Mail-Adresse ein, um einen Link zum Zurücksetzen zu erhalten.',
+      tabLogin: 'Anmelden',
+      tabRegister: 'Registrieren',
+      nameLabel: 'Anzeigename',
+      nameOptional: 'optional',
+      namePlaceholder: 'z. B. Melly',
+      emailLabel: 'E-Mail-Adresse',
+      emailPlaceholder: 'name@beispiel.de',
+      passwordLabel: 'Passwort',
+      passwordPlaceholder: 'Mindestens 6 Zeichen',
+      passwordHint: 'Mindestens 6 Zeichen. Deine Sitzung bleibt auf diesem Gerät gespeichert.',
+      rememberMe: 'Auf diesem Gerät angemeldet bleiben',
+      submitLogin: 'Zum Mitgliederbereich',
+      submitRegister: 'Konto erstellen',
+      submitReset: 'Link senden',
+      submitting: 'Bitte warten...',
+      forgotPasswordBtn: 'Passwort vergessen?',
+      backToLoginBtn: 'Zurück zur Anmeldung',
+      resetSuccess: 'Link zum Zurücksetzen wurde gesendet. Bitte prüfe dein Postfach.',
+      cloudPromise: 'Deine Favoriten, Tagespläne, besuchten Orte, eigenen Spots und gespeicherten Sätze bleiben dauerhaft synchronisiert.',
+      showPasswordAria: 'Passwort anzeigen',
+      hidePasswordAria: 'Passwort verbergen',
+      providerDisabledTitle: 'E-Mail/Passwort in der Firebase Console aktivieren',
+      providerDisabledBody: 'Die Anmeldung per E-Mail/Passwort ist in deinem Firebase-Projekt noch deaktiviert. Öffne Firebase Authentication → Sign-in method → E-Mail/Passwort aktivieren und versuche es erneut.',
+      providerDisabledLink: 'Firebase-Anmeldeanbieter öffnen',
+      errInvalidEmail: 'Bitte gib eine gültige E-Mail-Adresse ein.',
+      errWeakPassword: 'Das Passwort muss mindestens 6 Zeichen lang sein.',
+      errEmailInUse: 'Diese E-Mail ist bereits registriert. Wechsle zu Anmelden.',
+      errInvalidCredentials: 'E-Mail oder Passwort falsch. Bitte überprüfe deine Eingaben.',
+      errTooManyRequests: 'Zu viele Versuche. Bitte warte einen Moment.',
+      errGeneric: 'Anmeldung konnte nicht abgeschlossen werden.',
+    },
+    memberPanel: {
+      kicker: 'Mitgliederbereich',
+      guestBannerTitle: 'Speichere deine Bali-Favoriten & Reisedaten dauerhaft',
+      guestBannerBody: 'Melde dich mit E-Mail und Passwort an oder erstelle ein Konto, damit Favoriten, Reiseplan, besuchte Orte und Übersetzungen immer verfügbar bleiben.',
+      guestLoginBtn: 'Anmelden',
+      guestRegisterBtn: 'Registrieren',
+      cloudActiveBadge: 'Cloud-Sync aktiv',
+      memberSince: (date) => `Mitglied seit ${date}`,
+      signOutBtn: 'Abmelden',
+      statFavorites: 'Favoriten',
+      statVisited: 'Besuchte Orte',
+      statItineraryDays: 'Geplante Tage',
+      statSavedItems: 'Sätze & Eigene Orte',
+      statStopsSub: (stops) => `${stops} geplante Stopps`,
+      statExplorePctSub: (pct) => `${pct}% der Insel entdeckt`,
+      statSavedSub: (translations, custom) => `${translations} Sätze · ${custom} eigene`,
+      tabFavorites: 'Favoriten',
+      tabOverview: 'Übersicht & Weiter',
+      tabProfile: 'Profil & Einstellungen',
+      favoritesTitle: 'Deine Bali-Favoriten',
+      favoritesSubtitle: 'Alle mit Herz markierten Tempel, Strände und Restaurants – direkt bereit für deinen Tagesplan.',
+      favoritesSearchPlaceholder: 'Favoriten durchsuchen...',
+      favoritesEmptyTitle: 'Noch keine Favoriten',
+      favoritesEmptyBody: 'Tippe auf das Herz-Symbol eines Bali-Orts, um deine persönliche Merkliste aufzubauen.',
+      favoritesExploreBtn: '114 Bali-Orte entdecken',
+      favoritesQuickPickTitle: 'Beliebte Highlights für deine Favoriten',
+      removeFavorite: 'Aus Favoriten entfernen',
+      addToDaySelect: 'Zu Tag hinzufügen...',
+      addedToDayToast: (dayTitle) => `Zu „${dayTitle}“ hinzugefügt`,
+      overviewResumeTitle: 'Nahtlos weitermachen',
+      overviewResumeSubtitle: 'Alle Änderungen an Favoriten, Reisetagen, Besucht-Tagebuch und Übersetzungen werden in deinem Konto gespeichert.',
+      overviewItineraryTitle: 'Aktiver Tagesplan',
+      overviewOpenItinerary: 'Reiseplaner öffnen',
+      overviewRegionsTitle: 'Bali-Regionen im Überblick (9 Regionen)',
+      overviewRegionCounts: (favs, visited, total) => `${favs} Fav · ${visited}/${total} besucht`,
+      overviewSavedPhrasesTitle: 'Gespeicherte Sätze',
+      overviewOpenTranslator: 'Übersetzer öffnen',
+      overviewCustomSpotsTitle: 'Deine eigenen Orte',
+      overviewNoCustomSpots: 'Noch keine eigenen Orte angelegt.',
+      overviewNoPhrases: 'Noch keine Sätze gespeichert.',
+      profileTitle: 'Mitgliederprofil & Reiseziele',
+      profileSubtitle: 'Passe deinen Anzeigenamen, dein Reiseziel und deine Bali-Daten an.',
+      displayNameLabel: 'Anzeigename',
+      travelBioLabel: 'Reisenotiz / Ziel',
+      travelBioPlaceholder: 'z. B. Herbst-Bali-Route: Surfen, Tempel & Ubud-Küche',
+      preferredRegionLabel: 'Lieblingsregion auf Bali',
+      preferredRegionNone: 'Keine Auswahl',
+      tripStartLabel: 'Reisebeginn',
+      tripEndLabel: 'Reiseende',
+      saveProfileBtn: 'Profil speichern',
+      savingProfileBtn: 'Wird gespeichert...',
+      profileSavedToast: 'Profil erfolgreich gespeichert.',
+      securitySectionTitle: 'Konto & Datensicherung',
+      accountEmailLabel: 'Registrierte E-Mail',
+      sendResetBtn: 'Passwort-Reset per E-Mail senden',
+      resetSentToast: 'Link zum Zurücksetzen an deine E-Mail gesendet.',
+      exportBackupBtn: 'Reise-Backup laden (JSON)',
+      exportBackupHint: 'Exportiere alle Favoriten, Reisetage, Notizen und Übersetzungen als Datei.',
+    },
   },
 
   tr: {
@@ -1470,8 +1776,8 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       name: 'For Melly',
       pageTitle: 'For Melly — Bali Seyahat Rehberi',
       footerTagline: 'Bali, Endonezya Seyahat Rehberi',
-      syncedWithGoogle: 'Google hesabınızla eşitlendi',
-      signInToSync: 'Cihazlar arası eşitleme için Google ile giriş yapın',
+      syncedWithGoogle: 'Üye hesabınızla bulutta eşitlendi',
+      signInToSync: 'Verilerinizi saklamak için e-posta ile giriş yapın',
       emergency112: 'Acil 112',
     },
     nav: {
@@ -1483,6 +1789,8 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       myTrip: 'Seyahatim',
       visited: 'Ziyaretler',
       emergency: 'Acil Durum',
+      memberPanel: 'Üye Paneli',
+      favorites: 'Favoriler',
       visitedSub: 'Günlük ve puanlar',
       emergencySub: 'Çevrimdışı 112 ve hastaneler',
       swipeHint: 'Kaydır veya dokun',
@@ -1490,13 +1798,15 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       signingIn: 'Giriş yapılıyor...',
       signingOut: 'Çıkış yapılıyor...',
       signOutPrefix: 'Çıkış',
-      accountFallback: 'Hesap',
+      accountFallback: 'Üye',
     },
     common: {
       close: 'Kapat',
       cancel: 'Vazgeç',
       save: 'Kaydet',
       saved: 'Kayıtlı',
+      favorite: 'Favori',
+      favorited: 'Favorilerde',
       all: 'Tümü',
       copy: 'Kopyala',
       copied: 'Kopyalandı',
@@ -1509,9 +1819,9 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       syncing: 'Bali seyahat verileriniz eşitleniyor...',
       quotaBannerPre: 'Google Maps API kotası aşıldı. Kendi Google Cloud projenizi bağlamak için ',
       quotaBannerLink: 'Google Maps AI Studio rehberini inceleyin',
-      authPopupBlocked: 'Tarayıcınız Google giriş penceresini engelledi. Lütfen bu site için açılır pencerelere izin verip tekrar deneyin.',
-      authNetworkError: 'Google giriş servisine ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
-      authGenericError: 'Google ile giriş yapılamadı.',
+      authPopupBlocked: 'Oturum işlemi tamamlanamadı, lütfen tekrar deneyin.',
+      authNetworkError: 'Üyelik servisine ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+      authGenericError: 'Giriş işlemi tamamlanamadı.',
       syncQuotaError: 'Günlük ücretsiz bulut kotasına ulaşıldı. Yerel çevrimdışı kayıt çalışmaya devam eder; bulut kotası her gün yenilenir.',
       syncPermissionError: 'Bulut senkronizasyon yetkisi doğrulanamadı. Çıkış yapıp tekrar giriş yapmayı deneyin.',
       syncGenericError: 'Bulut veritabanıyla senkronizasyon kurulamadı.',
@@ -1965,6 +2275,104 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       subtitle: 'Bali seyahat verileriniz yüklenirken bir hata meydana geldi. Uygulamayı yenileyerek devam edebilirsiniz.',
       reloadBtn: 'For Melly’yi Yenile',
       fallbackError: 'Beklenmeyen bir hata oluştu.',
+    },
+    authModal: {
+      kicker: 'For Melly · Üyelik Paneli',
+      loginTitle: 'Bali planınıza kaldığınız yerden devam edin',
+      registerTitle: 'Hemen ücretsiz üye olun',
+      resetTitle: 'Şifrenizi sıfırlayın',
+      loginSubtitle: 'E-posta ve şifrenizle giriş yapın; favorileriniz, rotalarınız ve tüm notlarınız anında yüklensin.',
+      registerSubtitle: 'Sadece e-posta ve şifrenizle veritabanına kolayca kayıt olun; tüm seyahat verileriniz güvenle saklansın.',
+      resetSubtitle: 'Kayıtlı e-posta adresinizi girin, şifre yenileme bağlantısını gönderelim.',
+      tabLogin: 'Giriş Yap',
+      tabRegister: 'Kayıt Ol',
+      nameLabel: 'Görünen Ad',
+      nameOptional: 'isteğe bağlı',
+      namePlaceholder: 'Örn: Melly',
+      emailLabel: 'E-posta Adresi',
+      emailPlaceholder: 'ornek@mail.com',
+      passwordLabel: 'Şifre',
+      passwordPlaceholder: 'En az 6 karakter',
+      passwordHint: 'En az 6 karakter. Oturumunuz bu cihazda hatırlanır.',
+      rememberMe: 'Oturumumu açık tut (beni hatırla)',
+      submitLogin: 'Üye Paneline Giriş Yap',
+      submitRegister: 'Üye Ol ve Başla',
+      submitReset: 'Sıfırlama Bağlantısı Gönder',
+      submitting: 'İşlem yapılıyor...',
+      forgotPasswordBtn: 'Şifremi unuttum',
+      backToLoginBtn: 'Giriş ekranına dön',
+      resetSuccess: 'Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.',
+      cloudPromise: 'Favorileriniz, günlük rotalarınız, ziyaret notlarınız, özel mekanlarınız ve kayıtlı ifadeleriniz veritabanında saklanır.',
+      showPasswordAria: 'Şifreyi göster',
+      hidePasswordAria: 'Şifreyi gizle',
+      providerDisabledTitle: 'Firebase Konsolda E-posta/Şifre Girişini Etkinleştirin',
+      providerDisabledBody: 'Projenizde E-posta/Şifre oturum yöntemi henüz açık değil. Firebase Console → Authentication → Sign-in method bölümünden "Email/Password" seçeneğini etkinleştirip tekrar deneyin.',
+      providerDisabledLink: 'Firebase Oturum Ayarlarını Aç',
+      errInvalidEmail: 'Lütfen geçerli bir e-posta adresi girin.',
+      errWeakPassword: 'Şifre en az 6 karakter olmalıdır.',
+      errEmailInUse: 'Bu e-posta adresiyle zaten bir hesap var. Giriş Yap sekmesini kullanın.',
+      errInvalidCredentials: 'E-posta veya şifre hatalı. Bilgilerinizi kontrol edip tekrar deneyin.',
+      errTooManyRequests: 'Çok fazla deneme yapıldı. Lütfen kısa bir süre bekleyip tekrar deneyin.',
+      errGeneric: 'İşlem tamamlanamadı. Lütfen tekrar deneyin.',
+    },
+    memberPanel: {
+      kicker: 'Profesyonel Üye Paneli',
+      guestBannerTitle: 'Favorilerinizi ve Bali rotanızı hesabınıza kaydedin',
+      guestBannerBody: 'Sadece e-posta ve şifre ile giriş yapın veya kayıt olun; siteye her döndüğünüzde favorileriniz, günlük planlarınız, ziyaret notlarınız ve çevirileriniz kaldığınız yerden devam etsin.',
+      guestLoginBtn: 'Giriş Yap',
+      guestRegisterBtn: 'Kayıt Ol',
+      cloudActiveBadge: 'Veritabanı Eşitleme Aktif',
+      memberSince: (date) => `Üyelik: ${date}`,
+      signOutBtn: 'Çıkış Yap',
+      statFavorites: 'Favori Mekanlar',
+      statVisited: 'Gezilen Yerler',
+      statItineraryDays: 'Planlanan Günler',
+      statSavedItems: 'Çeviri & Özel Mekan',
+      statStopsSub: (stops) => `${stops} planlı durak`,
+      statExplorePctSub: (pct) => `Adanın %${pct}’i keşfedildi`,
+      statSavedSub: (translations, custom) => `${translations} ifade · ${custom} özel mekan`,
+      tabFavorites: 'Favorilerim',
+      tabOverview: 'Genel Bakış & Devam Et',
+      tabProfile: 'Profil & Ayarlar',
+      favoritesTitle: 'Favori Bali Mekanlarınız',
+      favoritesSubtitle: 'Kalp ile beğendiğiniz tapınak, plaj ve restoranlara tek yerden ulaşın, dilediğiniz güne ekleyin.',
+      favoritesSearchPlaceholder: 'Favorilerinizde arayın...',
+      favoritesEmptyTitle: 'Henüz favori mekan eklemediniz',
+      favoritesEmptyBody: 'Beğendiğiniz herhangi bir Bali mekanında kalp simgesine dokunarak kişisel favori listenizi oluşturun.',
+      favoritesExploreBtn: '114 Bali Mekanını Keşfet',
+      favoritesQuickPickTitle: 'Hemen Favorilere Ekleyebileceğiniz Öne Çıkanlar',
+      removeFavorite: 'Favoriden çıkar',
+      addToDaySelect: 'Güne ekle...',
+      addedToDayToast: (dayTitle) => `“${dayTitle}” gününe eklendi`,
+      overviewResumeTitle: 'Kaldığınız Yerden Devam Edin',
+      overviewResumeSubtitle: 'Favorileriniz, günlük rota planlarınız, ziyaret günlüğünüz ve kayıtlı ifadeleriniz üye hesabınızda güvenle saklanır.',
+      overviewItineraryTitle: 'Aktif Günlük Rotanız',
+      overviewOpenItinerary: 'Rota Planlayıcıyı Aç',
+      overviewRegionsTitle: '9 Bali Bölgesi Keşif İlerlemesi',
+      overviewRegionCounts: (favs, visited, total) => `${favs} favori · ${visited}/${total} gezildi`,
+      overviewSavedPhrasesTitle: 'Kayıtlı Çevirileriniz',
+      overviewOpenTranslator: 'Çevirmeni Aç',
+      overviewCustomSpotsTitle: 'Özel Eklediğiniz Mekanlar',
+      overviewNoCustomSpots: 'Henüz özel mekan eklemediniz.',
+      overviewNoPhrases: 'Henüz kayıtlı ifade yok.',
+      profileTitle: 'Üye Profili ve Seyahat Tercihleri',
+      profileSubtitle: 'Görünen adınızı, Bali seyahat notunuzu ve planlanan tarih aralığınızı güncelleyin.',
+      displayNameLabel: 'Görünen Ad',
+      travelBioLabel: 'Seyahat Notu / Hedefi',
+      travelBioPlaceholder: 'Örn: Ekim 2026 Bali rotası — Uluwatu sörf, Ubud tapınakları ve lezzet durakları',
+      preferredRegionLabel: 'Favori Bali Bölgeniz',
+      preferredRegionNone: 'Seçilmedi',
+      tripStartLabel: 'Seyahat Başlangıç Tarihi',
+      tripEndLabel: 'Seyahat Bitiş Tarihi',
+      saveProfileBtn: 'Profili Kaydet',
+      savingProfileBtn: 'Kaydediliyor...',
+      profileSavedToast: 'Profil bilgileriniz veritabanına kaydedildi.',
+      securitySectionTitle: 'Hesap ve Veri Yedeği',
+      accountEmailLabel: 'Kayıtlı E-posta',
+      sendResetBtn: 'Şifre Sıfırlama Bağlantısı Gönder',
+      resetSentToast: 'Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.',
+      exportBackupBtn: 'Seyahat Yedeğini İndir (JSON)',
+      exportBackupHint: 'Tüm favorilerinizi, günlük rotalarınızı, ziyaret notlarınızı ve kayıtlı ifadelerinizi yedekleyin.',
     },
   },
 };

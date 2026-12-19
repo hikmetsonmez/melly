@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Heart } from 'lucide-react';
 import { CURATED_BALI_SPOTS } from './data/baliSpots';
 import { localizeSpot } from './data/localizedData';
 import { BaliAiChatDrawer } from './components/BaliAiChatDrawer';
@@ -10,11 +10,13 @@ import { EmergencySection } from './components/EmergencySection';
 import { ExploreSection } from './components/ExploreSection';
 import { ItineraryPlanner } from './components/ItineraryPlanner';
 import { LanguageFlagStrip } from './components/LanguageFlagStrip';
+import { MemberAuthModal, type AuthModalMode } from './components/MemberAuthModal';
+import { MemberPanelSection, type MemberPanelTab } from './components/MemberPanelSection';
 import { DesktopMyTripMenu, SlideableTripTrack } from './components/MyTripNavMenu';
 import { SpotDetailPage } from './components/SpotDetailPage';
 import { TranslatorSection } from './components/TranslatorSection';
 import { VisitedSection } from './components/VisitedSection';
-import { auth, googleProvider } from './firebase';
+import { auth } from './firebase';
 import { useLanguage } from './i18n/LanguageContext';
 import {
   createCustomSpotDoc,
@@ -24,6 +26,8 @@ import {
   deleteSavedTranslationDoc,
   deleteVisitedSpotDoc,
   ensureUserProfileAndLoad,
+  syncFavoriteSpotIds,
+  syncMemberProfile,
   syncSavedSpotIds,
   updateVisitedSpotDoc,
   upsertItineraryDayDoc,
@@ -31,18 +35,27 @@ import {
 import type {
   BaliSpot,
   ItineraryDay,
+  MemberProfile,
   NavSection,
   SavedTranslation,
   VisitedRecord,
 } from './types/bali';
 import {
+  DEFAULT_FAVORITE_SPOT_IDS,
+  DEFAULT_ITINERARY_DAYS,
+  DEFAULT_MEMBER_PROFILE,
+  DEFAULT_SAVED_SPOT_IDS,
   loadCustomSpots,
+  loadFavoriteSpotIds,
   loadItineraryDays,
+  loadMemberProfile,
   loadSavedSpotIds,
   loadSavedTranslations,
   loadVisitedRecords,
   saveCustomSpots,
+  saveFavoriteSpotIds,
   saveItineraryDays,
+  saveMemberProfile,
   saveSavedSpotIds,
   saveSavedTranslations,
   saveVisitedRecords,
@@ -51,6 +64,7 @@ import {
 export default function App() {
   const { lang, setLang, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<NavSection>('explore');
+  const [memberPanelTab, setMemberPanelTab] = useState<MemberPanelTab>('favorites');
   const [mobileTripOpen, setMobileTripOpen] = useState(false);
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(() => {
     const hash = window.location.hash;
@@ -61,19 +75,21 @@ export default function App() {
   });
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
-  // Firebase Auth readiness gate
+  // Direct Email & Password Member Auth state
   const [authReady, setAuthReady] = useState(false);
-  const [authPending, setAuthPending] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
   const [cloudLoading, setCloudLoading] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  const [memberProfile, setMemberProfile] = useState<MemberProfile>(() => loadMemberProfile());
   const [customSpots, setCustomSpots] = useState<BaliSpot[]>(() => loadCustomSpots());
   const [visited, setVisited] = useState<Record<string, VisitedRecord>>(() =>
     loadVisitedRecords(),
   );
   const [savedSpotIds, setSavedSpotIds] = useState<string[]>(() => loadSavedSpotIds());
+  const [favoriteSpotIds, setFavoriteSpotIds] = useState<string[]>(() => loadFavoriteSpotIds());
   const [itineraryDays, setItineraryDays] = useState<ItineraryDay[]>(() =>
     loadItineraryDays(),
   );
@@ -81,8 +97,7 @@ export default function App() {
     loadSavedTranslations(),
   );
 
-  // Track auth lock, cloud readiness, known cloud day IDs, and debounce timers
-  const authInFlightRef = useRef(false);
+  // Track cloud readiness, known cloud day IDs, and debounce timers
   const cloudReadyRef = useRef(false);
   const cloudDayIdsRef = useRef<Set<string>>(new Set());
   const visitedDebounceRef = useRef<Record<string, number>>({});
@@ -99,6 +114,7 @@ export default function App() {
     { id: 'translator', label: t.nav.translator },
     { id: 'itinerary', label: t.nav.itinerary },
     { id: 'visited', label: t.nav.visited },
+    { id: 'member', label: t.nav.memberPanel },
     { id: 'emergency', label: t.nav.emergency },
   ];
 
@@ -144,6 +160,15 @@ export default function App() {
     [allSpots, selectedSpotId],
   );
 
+  const activeMemberLabel = useMemo(() => {
+    if (!user) return t.nav.signIn;
+    const rawName =
+      memberProfile.displayName || user.displayName || user.email?.split('@')[0] || t.nav.accountFallback;
+    return rawName.trim().split(/\s+/)[0] || t.nav.accountFallback;
+  }, [user, memberProfile.displayName, t.nav.signIn, t.nav.accountFallback]);
+
+  const activeMemberInitial = (activeMemberLabel[0] || 'M').toUpperCase();
+
   // Listen for browser Back/Forward hash navigation (#mekan/<id>)
   useEffect(() => {
     const onHashChange = () => {
@@ -166,7 +191,7 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
-  // Subscribe to Firebase Auth state
+  // Subscribe to persistent Firebase Auth state
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
@@ -182,7 +207,7 @@ export default function App() {
     };
   }, []);
 
-  // Load user's Firestore data once auth is ready & user is signed in
+  // Load member's complete Firestore data once auth is ready & member is signed in
   useEffect(() => {
     clearPendingSyncTimers();
 
@@ -198,10 +223,20 @@ export default function App() {
     setCloudLoading(true);
     setSyncError(null);
 
-    void ensureUserProfileAndLoad(user, loadSavedSpotIds(), loadItineraryDays())
+    void ensureUserProfileAndLoad(user, {
+      savedSpotIds: loadSavedSpotIds(),
+      favoriteSpotIds: loadFavoriteSpotIds(),
+      visited: loadVisitedRecords(),
+      customSpots: loadCustomSpots(),
+      itineraryDays: loadItineraryDays(),
+      savedTranslations: loadSavedTranslations(),
+      profile: loadMemberProfile(),
+    })
       .then((snapshot) => {
         if (cancelled) return;
+        setMemberProfile(snapshot.profile);
         setSavedSpotIds(snapshot.savedSpotIds);
+        setFavoriteSpotIds(snapshot.favoriteSpotIds);
         setVisited(snapshot.visited);
         setCustomSpots(snapshot.customSpots);
         setItineraryDays(snapshot.itineraryDays);
@@ -222,7 +257,11 @@ export default function App() {
     };
   }, [authReady, user]);
 
-  // Keep local cache synced for offline resilience
+  // Keep local browser memory synced for instant load & offline resilience
+  useEffect(() => {
+    saveMemberProfile(memberProfile);
+  }, [memberProfile]);
+
   useEffect(() => {
     saveCustomSpots(customSpots);
   }, [customSpots]);
@@ -236,6 +275,10 @@ export default function App() {
   }, [savedSpotIds]);
 
   useEffect(() => {
+    saveFavoriteSpotIds(favoriteSpotIds);
+  }, [favoriteSpotIds]);
+
+  useEffect(() => {
     saveItineraryDays(itineraryDays);
   }, [itineraryDays]);
 
@@ -243,51 +286,41 @@ export default function App() {
     saveSavedTranslations(savedTranslations);
   }, [savedTranslations]);
 
-  const handleAuthAction = async () => {
-    if (authInFlightRef.current) return;
-    authInFlightRef.current = true;
-    setAuthPending(true);
-    setAuthError(null);
+  const openAuthModal = (mode: AuthModalMode = 'login') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
 
-    try {
-      if (user) {
-        clearPendingSyncTimers();
-        cloudReadyRef.current = false;
-        await signOut(auth);
-        return;
+  const openMemberPanel = (tab: MemberPanelTab = 'favorites') => {
+    setMemberPanelTab(tab);
+    handleNavigate('member');
+  };
+
+  const handleSignOut = async () => {
+    clearPendingSyncTimers();
+    cloudReadyRef.current = false;
+    cloudDayIdsRef.current = new Set();
+    setSyncError(null);
+    await signOut(auth);
+
+    // Reset local workspace to clean defaults so another account signing in starts fresh
+    setMemberProfile(DEFAULT_MEMBER_PROFILE);
+    setVisited({});
+    setCustomSpots([]);
+    setSavedSpotIds(DEFAULT_SAVED_SPOT_IDS);
+    setFavoriteSpotIds(DEFAULT_FAVORITE_SPOT_IDS);
+    setItineraryDays(DEFAULT_ITINERARY_DAYS);
+    setSavedTranslations([]);
+  };
+
+  const handleUpdateProfile = async (nextProfile: MemberProfile) => {
+    setMemberProfile(nextProfile);
+    if (user && cloudReadyRef.current) {
+      try {
+        await syncMemberProfile(user.uid, nextProfile);
+      } catch (err) {
+        setSyncError(formatSyncError(err));
       }
-
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as { code?: unknown }).code ?? '')
-          : '';
-      const msg = err instanceof Error ? err.message : t.common.authGenericError;
-
-      if (
-        code === 'auth/popup-closed-by-user' ||
-        code === 'auth/cancelled-popup-request' ||
-        msg.includes('popup-closed-by-user') ||
-        msg.includes('cancelled-popup-request')
-      ) {
-        return;
-      }
-
-      if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
-        setAuthError(t.common.authPopupBlocked);
-        return;
-      }
-
-      if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
-        setAuthError(t.common.authNetworkError);
-        return;
-      }
-
-      setAuthError(msg);
-    } finally {
-      authInFlightRef.current = false;
-      setAuthPending(false);
     }
   };
 
@@ -384,6 +417,18 @@ export default function App() {
     setSavedSpotIds(next);
     if (user && cloudReadyRef.current) {
       void syncSavedSpotIds(user.uid, next).catch((err) =>
+        setSyncError(formatSyncError(err)),
+      );
+    }
+  };
+
+  const handleToggleFavorite = (spotId: string) => {
+    const next = favoriteSpotIds.includes(spotId)
+      ? favoriteSpotIds.filter((id) => id !== spotId)
+      : [spotId, ...favoriteSpotIds];
+    setFavoriteSpotIds(next);
+    if (user && cloudReadyRef.current) {
+      void syncFavoriteSpotIds(user.uid, next).catch((err) =>
         setSyncError(formatSyncError(err)),
       );
     }
@@ -542,7 +587,7 @@ export default function App() {
 
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 bg-[#07110E]/92 backdrop-blur-md border-b border-[#1A3128]">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-6">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           {/* Zone 1: Brand emblem + wordmark */}
           <button
             type="button"
@@ -584,28 +629,57 @@ export default function App() {
             />
           </nav>
 
-          {/* Zone 3: Always-visible 3-Flag Language Strip + Sign In / Sign Out */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Zone 3: Language Strip + Favorites Quick Access + Direct Member Auth / Panel */}
+          <div className="flex items-center gap-2 shrink-0">
             <LanguageFlagStrip lang={lang} onChange={setLang} />
 
             <button
               type="button"
-              onClick={() => void handleAuthAction()}
-              disabled={!authReady || authPending}
-              className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                user
-                  ? 'text-[#F3F5F2] bg-[#13261F] border border-[#244236] hover:bg-[#193329]'
-                  : 'text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57]'
+              onClick={() => openMemberPanel('favorites')}
+              aria-label={`${t.nav.favorites} (${favoriteSpotIds.length})`}
+              title={t.nav.favorites}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border text-xs font-mono font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                activeSection === 'member' && memberPanelTab === 'favorites'
+                  ? 'bg-[#2A1219] border-[#FB7185]/60 text-[#FDA4AF]'
+                  : 'bg-[#0D1C17] border-[#213B31] text-[#C8D6CF] hover:border-[#FB7185]/50 hover:text-[#FDA4AF]'
               }`}
             >
-              {authPending
-                ? user
-                  ? t.nav.signingOut
-                  : t.nav.signingIn
-                : user
-                  ? `${t.nav.signOutPrefix} (${(user.displayName || t.nav.accountFallback).split(' ')[0]})`
-                  : t.nav.signIn}
+              <Heart
+                className={`h-3.5 w-3.5 ${
+                  favoriteSpotIds.length > 0 ? 'text-[#FB7185] fill-current' : 'text-[#8BA398]'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{favoriteSpotIds.length}</span>
             </button>
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => openMemberPanel('overview')}
+                disabled={!authReady}
+                aria-current={activeSection === 'member' ? 'page' : undefined}
+                className={`inline-flex items-center gap-2 pl-2 pr-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                  activeSection === 'member'
+                    ? 'bg-[#173228] border-[#E5A93B]/65 text-[#F3F5F2]'
+                    : 'bg-[#13261F] border-[#244236] text-[#F3F5F2] hover:bg-[#193329] hover:border-[#E5A93B]/50'
+                }`}
+              >
+                <span className="h-6 w-6 rounded-md bg-[#E5A93B]/20 border border-[#E5A93B]/50 text-[#E5A93B] font-display text-xs font-bold flex items-center justify-center shrink-0">
+                  {activeMemberInitial}
+                </span>
+                <span className="max-w-[90px] truncate">{activeMemberLabel}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                disabled={!authReady}
+                className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-[#07110E] bg-[#E5A93B] hover:bg-[#F2BC57] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {t.nav.signIn}
+              </button>
+            )}
           </div>
         </div>
 
@@ -632,6 +706,19 @@ export default function App() {
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => openMemberPanel('favorites')}
+            aria-current={activeSection === 'member' ? 'page' : undefined}
+            className={`text-xs font-semibold whitespace-nowrap shrink-0 h-full border-b-2 transition-colors cursor-pointer ${
+              activeSection === 'member'
+                ? 'text-[#E5A93B] border-[#E5A93B]'
+                : 'text-[#8BA398] border-transparent'
+            }`}
+          >
+            {t.nav.memberPanel}
+          </button>
 
           <button
             type="button"
@@ -669,18 +756,15 @@ export default function App() {
 
       {/* Main Content Container */}
       <main className="flex-1 mx-auto w-full max-w-[1200px] px-4 sm:px-6 py-7 sm:py-10">
-        {(authError || syncError) && (
+        {syncError && (
           <div
             role="alert"
             className="mb-6 rounded-xl border border-[#7F1D1D] bg-[#2A1215] px-4 py-3 text-xs text-[#FCA5A5] flex items-center justify-between gap-4"
           >
-            <span>{authError || syncError}</span>
+            <span>{syncError}</span>
             <button
               type="button"
-              onClick={() => {
-                setAuthError(null);
-                setSyncError(null);
-              }}
+              onClick={() => setSyncError(null)}
               className="font-semibold underline text-[#FECACA] cursor-pointer shrink-0"
             >
               {t.common.close}
@@ -698,11 +782,13 @@ export default function App() {
             allSpots={allSpots}
             visited={visited}
             savedSpotIds={savedSpotIds}
+            favoriteSpotIds={favoriteSpotIds}
             itineraryDays={itineraryDays}
             onBack={handleCloseSpotDetail}
             onOpenSpotDetail={handleOpenSpotDetail}
             onToggleVisited={handleToggleVisited}
             onToggleSaved={handleToggleSaved}
+            onToggleFavorite={handleToggleFavorite}
             onAddSpotToDay={handleAddSpotToDay}
           />
         ) : (
@@ -712,9 +798,11 @@ export default function App() {
                 spots={allSpots}
                 visited={visited}
                 savedSpotIds={savedSpotIds}
+                favoriteSpotIds={favoriteSpotIds}
                 itineraryDays={itineraryDays}
                 onToggleVisited={handleToggleVisited}
                 onToggleSaved={handleToggleSaved}
+                onToggleFavorite={handleToggleFavorite}
                 onAddSpotToDay={handleAddSpotToDay}
                 onAddCustomSpot={handleAddCustomSpot}
                 onNavigate={handleNavigate}
@@ -753,10 +841,41 @@ export default function App() {
               />
             )}
 
+            {activeSection === 'member' && (
+              <MemberPanelSection
+                user={user}
+                profile={memberProfile}
+                initialTab={memberPanelTab}
+                spots={allSpots}
+                favoriteSpotIds={favoriteSpotIds}
+                savedSpotIds={savedSpotIds}
+                visited={visited}
+                customSpots={customSpots}
+                itineraryDays={itineraryDays}
+                savedTranslations={savedTranslations}
+                onOpenAuthModal={openAuthModal}
+                onSignOut={handleSignOut}
+                onUpdateProfile={handleUpdateProfile}
+                onToggleFavorite={handleToggleFavorite}
+                onToggleVisited={handleToggleVisited}
+                onAddSpotToDay={handleAddSpotToDay}
+                onOpenSpotDetail={handleOpenSpotDetail}
+                onNavigate={handleNavigate}
+              />
+            )}
+
             {activeSection === 'emergency' && <EmergencySection />}
           </>
         )}
       </main>
+
+      {/* Direct Email & Password Member Auth Modal */}
+      <MemberAuthModal
+        open={authModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={() => openMemberPanel('favorites')}
+      />
 
       {/* Persistent Floating Local Bali Expert AI Chat Drawer */}
       <BaliAiChatDrawer
