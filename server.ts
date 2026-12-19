@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { registerMemberAuthRoutes } from './server/memberAuthDb.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -585,9 +586,11 @@ function extractApiError(
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   const PORT = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: '15mb' }));
+  registerMemberAuthRoutes(app, __dirname);
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });

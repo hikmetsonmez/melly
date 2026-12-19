@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
-import type { User } from 'firebase/auth';
 import {
   ArrowUpRight,
   CalendarDays,
@@ -22,9 +20,13 @@ import {
   Star,
   UserPlus,
 } from 'lucide-react';
-import { auth } from '../firebase';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getCategoryLabel, getRegionLabel } from '../i18n/translations';
+import {
+  changeMemberPassword,
+  MemberAuthApiError,
+  type AuthMember,
+} from '../services/memberAuthApi';
 import type {
   BaliRegion,
   BaliSpot,
@@ -61,7 +63,7 @@ const QUICK_PICK_SPOT_IDS = [
 ];
 
 interface MemberPanelSectionProps {
-  user: User | null;
+  user: AuthMember | null;
   profile: MemberProfile;
   initialTab?: MemberPanelTab;
   spots: BaliSpot[];
@@ -115,7 +117,13 @@ export function MemberPanelSection({
   const [draftEndDate, setDraftEndDate] = useState(profile.tripEndDate);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
-  const [resetFeedback, setResetFeedback] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -214,7 +222,7 @@ export function MemberPanelSection({
     .join('') || 'M';
 
   const formattedJoinDate = useMemo(() => {
-    const raw = profile.createdAt || user?.metadata?.creationTime;
+    const raw = profile.createdAt || user?.createdAt;
     if (!raw) return null;
     try {
       const date = new Date(raw);
@@ -224,7 +232,7 @@ export function MemberPanelSection({
     } catch {
       return null;
     }
-  }, [profile.createdAt, user?.metadata?.creationTime, lang]);
+  }, [profile.createdAt, user?.createdAt, lang]);
 
   const handleQuickAddDay = (dayId: string, spotId: string) => {
     if (!dayId) return;
@@ -248,11 +256,6 @@ export function MemberPanelSection({
         tripStartDate: draftStartDate,
         tripEndDate: draftEndDate,
       };
-      if (user && nextProfile.displayName !== user.displayName) {
-        await updateProfile(user, { displayName: nextProfile.displayName }).catch(() => {
-          // Non-blocking Auth display name update
-        });
-      }
       await onUpdateProfile(nextProfile);
       setProfileFeedback(t.memberPanel.profileSavedToast);
       window.setTimeout(() => setProfileFeedback(null), 3200);
@@ -261,15 +264,31 @@ export function MemberPanelSection({
     }
   };
 
-  const handleSendPasswordReset = async () => {
-    if (!user?.email) return;
-    setResetFeedback(null);
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || changingPassword) return;
+    if (newPassword.length < 6) {
+      setPasswordFeedback({ type: 'error', text: t.authModal.errWeakPassword });
+      return;
+    }
+    setChangingPassword(true);
+    setPasswordFeedback(null);
     try {
-      await sendPasswordResetEmail(auth, user.email);
-      setResetFeedback(t.memberPanel.resetSentToast);
-      window.setTimeout(() => setResetFeedback(null), 4000);
-    } catch {
-      setResetFeedback(t.authModal.errGeneric);
+      await changeMemberPassword({ currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setPasswordFeedback({ type: 'success', text: t.memberPanel.passwordChangedToast });
+      window.setTimeout(() => setPasswordFeedback(null), 4000);
+    } catch (err) {
+      if (err instanceof MemberAuthApiError && err.code === 'INVALID_CREDENTIALS') {
+        setPasswordFeedback({ type: 'error', text: t.memberPanel.wrongCurrentPasswordErr });
+      } else if (err instanceof MemberAuthApiError && err.code === 'WEAK_PASSWORD') {
+        setPasswordFeedback({ type: 'error', text: t.authModal.errWeakPassword });
+      } else {
+        setPasswordFeedback({ type: 'error', text: t.authModal.errGeneric });
+      }
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -1131,19 +1150,56 @@ export function MemberPanelSection({
               )}
 
               {user?.email && (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleSendPasswordReset()}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#152B23] hover:bg-[#1E3B30] border border-[#244236] text-xs sm:text-sm font-semibold text-[#F3F5F2] transition-colors cursor-pointer"
-                  >
+                <form
+                  onSubmit={(e) => void handleChangePassword(e)}
+                  className="rounded-xl border border-[#1A3128] bg-[#08130F] p-4 space-y-3"
+                >
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#F3F5F2]">
                     <KeyRound className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
-                    <span>{t.memberPanel.sendResetBtn}</span>
+                    <span>{t.memberPanel.changePasswordTitle}</span>
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder={t.memberPanel.currentPasswordLabel}
+                    aria-label={t.memberPanel.currentPasswordLabel}
+                    className="w-full px-3 py-2 text-xs bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#5B7469] focus:border-[#E5A93B] focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder={t.memberPanel.newPasswordLabel}
+                    aria-label={t.memberPanel.newPasswordLabel}
+                    className="w-full px-3 py-2 text-xs bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] placeholder:text-[#5B7469] focus:border-[#E5A93B] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={changingPassword}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#152B23] hover:bg-[#1E3B30] border border-[#244236] text-xs font-semibold text-[#F3F5F2] transition-colors cursor-pointer disabled:opacity-55"
+                  >
+                    <span>
+                      {changingPassword
+                        ? t.memberPanel.changingPasswordBtn
+                        : t.memberPanel.changePasswordBtn}
+                    </span>
                   </button>
-                  {resetFeedback && (
-                    <p className="text-xs text-[#6EE7B7] text-center">{resetFeedback}</p>
+                  {passwordFeedback && (
+                    <p
+                      className={`text-xs text-center ${
+                        passwordFeedback.type === 'success' ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'
+                      }`}
+                    >
+                      {passwordFeedback.text}
+                    </p>
                   )}
-                </div>
+                </form>
               )}
             </div>
 

@@ -555,6 +555,13 @@ export interface UiTranslationSchema {
     accountEmailLabel: string;
     sendResetBtn: string;
     resetSentToast: string;
+    changePasswordTitle: string;
+    currentPasswordLabel: string;
+    newPasswordLabel: string;
+    changePasswordBtn: string;
+    changingPasswordBtn: string;
+    passwordChangedToast: string;
+    wrongCurrentPasswordErr: string;
     exportBackupBtn: string;
     exportBackupHint: string;
   };
@@ -1161,6 +1168,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       accountEmailLabel: 'Registered Email',
       sendResetBtn: 'Send Password Reset Email',
       resetSentToast: 'Password reset link sent to your email.',
+      changePasswordTitle: 'Change Password',
+      currentPasswordLabel: 'Current Password',
+      newPasswordLabel: 'New Password (min. 6 chars)',
+      changePasswordBtn: 'Update Password',
+      changingPasswordBtn: 'Updating...',
+      passwordChangedToast: 'Password updated successfully.',
+      wrongCurrentPasswordErr: 'Current password is incorrect.',
       exportBackupBtn: 'Download Trip Backup (JSON)',
       exportBackupHint: 'Export a copy of all your favorites, itinerary days, visited notes, and saved phrases.',
     },
@@ -1766,6 +1780,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       accountEmailLabel: 'Registrierte E-Mail',
       sendResetBtn: 'Passwort-Reset per E-Mail senden',
       resetSentToast: 'Link zum Zurücksetzen an deine E-Mail gesendet.',
+      changePasswordTitle: 'Passwort ändern',
+      currentPasswordLabel: 'Aktuelles Passwort',
+      newPasswordLabel: 'Neues Passwort (mind. 6 Zeichen)',
+      changePasswordBtn: 'Passwort aktualisieren',
+      changingPasswordBtn: 'Wird aktualisiert...',
+      passwordChangedToast: 'Passwort erfolgreich aktualisiert.',
+      wrongCurrentPasswordErr: 'Das aktuelle Passwort ist falsch.',
       exportBackupBtn: 'Reise-Backup laden (JSON)',
       exportBackupHint: 'Exportiere alle Favoriten, Reisetage, Notizen und Übersetzungen als Datei.',
     },
@@ -2371,6 +2392,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       accountEmailLabel: 'Kayıtlı E-posta',
       sendResetBtn: 'Şifre Sıfırlama Bağlantısı Gönder',
       resetSentToast: 'Şifre sıfırlama bağlantısı e-posta adresinize gönderildi.',
+      changePasswordTitle: 'Şifre Değiştir',
+      currentPasswordLabel: 'Mevcut Şifre',
+      newPasswordLabel: 'Yeni Şifre (en az 6 karakter)',
+      changePasswordBtn: 'Şifreyi Güncelle',
+      changingPasswordBtn: 'Güncelleniyor...',
+      passwordChangedToast: 'Şifreniz başarıyla güncellendi.',
+      wrongCurrentPasswordErr: 'Mevcut şifreniz hatalı.',
       exportBackupBtn: 'Seyahat Yedeğini İndir (JSON)',
       exportBackupHint: 'Tüm favorilerinizi, günlük rotalarınızı, ziyaret notlarınızı ve kayıtlı ifadelerinizi yedekleyin.',
     },

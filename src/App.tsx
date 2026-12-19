@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import type { User } from 'firebase/auth';
 import { ChevronDown, Heart } from 'lucide-react';
 import { CURATED_BALI_SPOTS } from './data/baliSpots';
 import { localizeSpot } from './data/localizedData';
@@ -16,22 +14,16 @@ import { DesktopMyTripMenu, SlideableTripTrack } from './components/MyTripNavMen
 import { SpotDetailPage } from './components/SpotDetailPage';
 import { TranslatorSection } from './components/TranslatorSection';
 import { VisitedSection } from './components/VisitedSection';
-import { auth } from './firebase';
 import { useLanguage } from './i18n/LanguageContext';
 import {
-  createCustomSpotDoc,
-  createSavedTranslationDoc,
-  createVisitedSpotDoc,
-  deleteItineraryDayDoc,
-  deleteSavedTranslationDoc,
-  deleteVisitedSpotDoc,
-  ensureUserProfileAndLoad,
-  syncFavoriteSpotIds,
-  syncMemberProfile,
-  syncSavedSpotIds,
-  updateVisitedSpotDoc,
-  upsertItineraryDayDoc,
-} from './services/firestoreSync';
+  fetchCurrentMemberSession,
+  logoutMemberAccount,
+  MemberAuthApiError,
+  syncMemberTripDataApi,
+  updateMemberProfileApi,
+  type AuthMember,
+  type MemberTripData,
+} from './services/memberAuthApi';
 import type {
   BaliSpot,
   ItineraryDay,
@@ -61,6 +53,17 @@ import {
   saveVisitedRecords,
 } from './utils/storage';
 
+function extractMemberProfile(member: AuthMember): MemberProfile {
+  return {
+    displayName: member.displayName,
+    travelBio: member.travelBio,
+    preferredRegion: member.preferredRegion,
+    tripStartDate: member.tripStartDate,
+    tripEndDate: member.tripEndDate,
+    createdAt: member.createdAt,
+  };
+}
+
 export default function App() {
   const { lang, setLang, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<NavSection>('explore');
@@ -75,9 +78,9 @@ export default function App() {
   });
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
-  // Direct Email & Password Member Auth state
+  // Direct Email & Password Member Auth state (persistent server DB + HttpOnly session cookie)
   const [authReady, setAuthReady] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [member, setMember] = useState<AuthMember | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
   const [cloudLoading, setCloudLoading] = useState(false);
@@ -97,11 +100,9 @@ export default function App() {
     loadSavedTranslations(),
   );
 
-  // Track cloud readiness, known cloud day IDs, and debounce timers
-  const cloudReadyRef = useRef(false);
-  const cloudDayIdsRef = useRef<Set<string>>(new Set());
-  const visitedDebounceRef = useRef<Record<string, number>>({});
-  const dayDebounceRef = useRef<Record<string, number>>({});
+  // Skip immediate round-trip sync right after hydrating from server
+  const skipNextSyncRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
 
   const primaryNavItems: Array<{ id: 'explore' | 'translator' | 'itinerary'; label: string }> = [
     { id: 'explore', label: t.nav.explore },
@@ -118,31 +119,27 @@ export default function App() {
     { id: 'emergency', label: t.nav.emergency },
   ];
 
-  const clearPendingSyncTimers = () => {
-    Object.values(visitedDebounceRef.current).forEach((timerId) => window.clearTimeout(timerId));
-    visitedDebounceRef.current = {};
-    Object.values(dayDebounceRef.current).forEach((timerId) => window.clearTimeout(timerId));
-    dayDebounceRef.current = {};
+  const clearPendingSyncTimer = () => {
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
   };
 
-  const formatSyncError = (err: unknown): string => {
-    const raw = err instanceof Error ? err.message : t.common.syncGenericError;
-    let extracted = raw;
-    try {
-      const parsed = JSON.parse(raw) as { error?: string };
-      if (typeof parsed.error === 'string' && parsed.error.trim().length > 0) {
-        extracted = parsed.error;
-      }
-    } catch {
-      // Plain error message
-    }
-    if (extracted.includes('Quota exceeded')) {
-      return t.common.syncQuotaError;
-    }
-    if (extracted.includes('Missing or insufficient permissions')) {
-      return t.common.syncPermissionError;
-    }
-    return extracted;
+  const applyServerSnapshot = (authMember: AuthMember, tripData: MemberTripData) => {
+    clearPendingSyncTimer();
+    skipNextSyncRef.current = true;
+    setMember(authMember);
+    setMemberProfile(extractMemberProfile(authMember));
+    setFavoriteSpotIds(tripData.favoriteSpotIds);
+    setSavedSpotIds(tripData.savedSpotIds);
+    setVisited(tripData.visited);
+    setCustomSpots(tripData.customSpots);
+    setItineraryDays(
+      tripData.itineraryDays.length > 0 ? tripData.itineraryDays : DEFAULT_ITINERARY_DAYS,
+    );
+    setSavedTranslations(tripData.savedTranslations);
+    setSyncError(null);
   };
 
   const allSpots = useMemo(
@@ -161,11 +158,14 @@ export default function App() {
   );
 
   const activeMemberLabel = useMemo(() => {
-    if (!user) return t.nav.signIn;
+    if (!member) return t.nav.signIn;
     const rawName =
-      memberProfile.displayName || user.displayName || user.email?.split('@')[0] || t.nav.accountFallback;
+      memberProfile.displayName ||
+      member.displayName ||
+      member.email.split('@')[0] ||
+      t.nav.accountFallback;
     return rawName.trim().split(/\s+/)[0] || t.nav.accountFallback;
-  }, [user, memberProfile.displayName, t.nav.signIn, t.nav.accountFallback]);
+  }, [member, memberProfile.displayName, t.nav.signIn, t.nav.accountFallback]);
 
   const activeMemberInitial = (activeMemberLabel[0] || 'M').toUpperCase();
 
@@ -191,71 +191,81 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
-  // Subscribe to persistent Firebase Auth state
+  // Restore persistent member session on page load so users resume right where they left off
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthReady(true);
-    });
-    return unsubscribe;
-  }, []);
-
-  // Clear any pending debounced Firestore writes on unmount
-  useEffect(() => {
-    return () => {
-      clearPendingSyncTimers();
-    };
-  }, []);
-
-  // Load member's complete Firestore data once auth is ready & member is signed in
-  useEffect(() => {
-    clearPendingSyncTimers();
-
-    if (!authReady || !user) {
-      cloudReadyRef.current = false;
-      cloudDayIdsRef.current = new Set();
-      setCloudLoading(false);
-      return;
-    }
-
     let cancelled = false;
-    cloudReadyRef.current = false;
     setCloudLoading(true);
-    setSyncError(null);
 
-    void ensureUserProfileAndLoad(user, {
-      savedSpotIds: loadSavedSpotIds(),
-      favoriteSpotIds: loadFavoriteSpotIds(),
-      visited: loadVisitedRecords(),
-      customSpots: loadCustomSpots(),
-      itineraryDays: loadItineraryDays(),
-      savedTranslations: loadSavedTranslations(),
-      profile: loadMemberProfile(),
-    })
-      .then((snapshot) => {
+    void fetchCurrentMemberSession()
+      .then((res) => {
         if (cancelled) return;
-        setMemberProfile(snapshot.profile);
-        setSavedSpotIds(snapshot.savedSpotIds);
-        setFavoriteSpotIds(snapshot.favoriteSpotIds);
-        setVisited(snapshot.visited);
-        setCustomSpots(snapshot.customSpots);
-        setItineraryDays(snapshot.itineraryDays);
-        setSavedTranslations(snapshot.savedTranslations);
-        cloudDayIdsRef.current = new Set(snapshot.itineraryDays.map((d) => d.id));
-        cloudReadyRef.current = true;
+        if (res.member && res.tripData) {
+          applyServerSnapshot(res.member, res.tripData);
+        }
       })
-      .catch((err) => {
-        if (cancelled) return;
-        setSyncError(formatSyncError(err));
+      .catch(() => {
+        // Stay gracefully in guest mode if server is momentarily unreachable
       })
       .finally(() => {
-        if (!cancelled) setCloudLoading(false);
+        if (!cancelled) {
+          setCloudLoading(false);
+          setAuthReady(true);
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [authReady, user]);
+  }, []);
+
+  // Clear pending sync timer on unmount
+  useEffect(() => {
+    return () => {
+      clearPendingSyncTimer();
+    };
+  }, []);
+
+  // Debounced database persistence whenever a signed-in member updates any trip data
+  useEffect(() => {
+    if (!member) return;
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+
+    clearPendingSyncTimer();
+    const payload: MemberTripData = {
+      favoriteSpotIds,
+      savedSpotIds,
+      visited,
+      customSpots,
+      itineraryDays,
+      savedTranslations,
+    };
+
+    syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
+      void syncMemberTripDataApi(payload)
+        .then(() => {
+          setSyncError(null);
+        })
+        .catch((err) => {
+          if (err instanceof MemberAuthApiError && err.status === 401) {
+            setMember(null);
+          }
+          setSyncError(t.common.syncGenericError);
+        });
+    }, 450);
+  }, [
+    member,
+    favoriteSpotIds,
+    savedSpotIds,
+    visited,
+    customSpots,
+    itineraryDays,
+    savedTranslations,
+    t.common.syncGenericError,
+  ]);
 
   // Keep local browser memory synced for instant load & offline resilience
   useEffect(() => {
@@ -296,12 +306,16 @@ export default function App() {
     handleNavigate('member');
   };
 
+  const handleAuthenticated = (authMember: AuthMember, tripData: MemberTripData) => {
+    applyServerSnapshot(authMember, tripData);
+    openMemberPanel('favorites');
+  };
+
   const handleSignOut = async () => {
-    clearPendingSyncTimers();
-    cloudReadyRef.current = false;
-    cloudDayIdsRef.current = new Set();
+    clearPendingSyncTimer();
     setSyncError(null);
-    await signOut(auth);
+    await logoutMemberAccount();
+    setMember(null);
 
     // Reset local workspace to clean defaults so another account signing in starts fresh
     setMemberProfile(DEFAULT_MEMBER_PROFILE);
@@ -315,11 +329,14 @@ export default function App() {
 
   const handleUpdateProfile = async (nextProfile: MemberProfile) => {
     setMemberProfile(nextProfile);
-    if (user && cloudReadyRef.current) {
+    if (member) {
       try {
-        await syncMemberProfile(user.uid, nextProfile);
-      } catch (err) {
-        setSyncError(formatSyncError(err));
+        const updatedMember = await updateMemberProfileApi(nextProfile);
+        setMember(updatedMember);
+        setMemberProfile(extractMemberProfile(updatedMember));
+        setSyncError(null);
+      } catch {
+        setSyncError(t.common.syncGenericError);
       }
     }
   };
@@ -355,20 +372,11 @@ export default function App() {
   const handleToggleVisited = (spotId: string) => {
     const currentlyVisited = Boolean(visited[spotId]);
     if (currentlyVisited) {
-      if (visitedDebounceRef.current[spotId]) {
-        window.clearTimeout(visitedDebounceRef.current[spotId]);
-        delete visitedDebounceRef.current[spotId];
-      }
       setVisited((prev) => {
         const next = { ...prev };
         delete next[spotId];
         return next;
       });
-      if (user && cloudReadyRef.current) {
-        void deleteVisitedSpotDoc(user.uid, spotId).catch((err) =>
-          setSyncError(formatSyncError(err)),
-        );
-      }
       return;
     }
 
@@ -379,180 +387,82 @@ export default function App() {
       notes: '',
     };
     setVisited((prev) => ({ ...prev, [spotId]: newRecord }));
-    if (user && cloudReadyRef.current) {
-      void createVisitedSpotDoc(user.uid, newRecord).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-    }
   };
 
   const handleUpdateVisitedRecord = (spotId: string, patch: Partial<VisitedRecord>) => {
-    const existing = visited[spotId];
-    if (!existing) return;
-    const updated: VisitedRecord = { ...existing, ...patch };
-
-    setVisited((prev) => ({
-      ...prev,
-      [spotId]: updated,
-    }));
-
-    if (user && cloudReadyRef.current) {
-      const uid = user.uid;
-      if (visitedDebounceRef.current[spotId]) {
-        window.clearTimeout(visitedDebounceRef.current[spotId]);
-      }
-      visitedDebounceRef.current[spotId] = window.setTimeout(() => {
-        delete visitedDebounceRef.current[spotId];
-        void updateVisitedSpotDoc(uid, updated).catch((err) =>
-          setSyncError(formatSyncError(err)),
-        );
-      }, 1000);
-    }
+    setVisited((prev) => {
+      const existing = prev[spotId];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [spotId]: { ...existing, ...patch },
+      };
+    });
   };
 
   const handleToggleSaved = (spotId: string) => {
-    const next = savedSpotIds.includes(spotId)
-      ? savedSpotIds.filter((id) => id !== spotId)
-      : [spotId, ...savedSpotIds];
-    setSavedSpotIds(next);
-    if (user && cloudReadyRef.current) {
-      void syncSavedSpotIds(user.uid, next).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-    }
+    setSavedSpotIds((prev) =>
+      prev.includes(spotId) ? prev.filter((id) => id !== spotId) : [spotId, ...prev],
+    );
   };
 
   const handleToggleFavorite = (spotId: string) => {
-    const next = favoriteSpotIds.includes(spotId)
-      ? favoriteSpotIds.filter((id) => id !== spotId)
-      : [spotId, ...favoriteSpotIds];
-    setFavoriteSpotIds(next);
-    if (user && cloudReadyRef.current) {
-      void syncFavoriteSpotIds(user.uid, next).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-    }
+    setFavoriteSpotIds((prev) =>
+      prev.includes(spotId) ? prev.filter((id) => id !== spotId) : [spotId, ...prev],
+    );
   };
 
   const handleChangeItineraryDays = (nextDays: ItineraryDay[]) => {
-    const prevDays = itineraryDays;
     setItineraryDays(nextDays);
-
-    if (!user || !cloudReadyRef.current) return;
-    const uid = user.uid;
-
-    const nextIds = new Set(nextDays.map((d) => d.id));
-    for (const prevDay of prevDays) {
-      if (!nextIds.has(prevDay.id)) {
-        cloudDayIdsRef.current.delete(prevDay.id);
-        if (dayDebounceRef.current[prevDay.id]) {
-          window.clearTimeout(dayDebounceRef.current[prevDay.id]);
-          delete dayDebounceRef.current[prevDay.id];
-        }
-        void deleteItineraryDayDoc(uid, prevDay.id).catch((err) =>
-          setSyncError(formatSyncError(err)),
-        );
-      }
-    }
-
-    const prevMap = new Map(prevDays.map((d, idx) => [d.id, { day: d, idx }]));
-    nextDays.forEach((day, idx) => {
-      const isCreate = !cloudDayIdsRef.current.has(day.id);
-      const prevEntry = prevMap.get(day.id);
-      const changed =
-        isCreate ||
-        !prevEntry ||
-        prevEntry.idx !== idx ||
-        prevEntry.day.title !== day.title ||
-        prevEntry.day.date !== day.date ||
-        JSON.stringify(prevEntry.day.stops) !== JSON.stringify(day.stops);
-
-      if (!changed) return;
-
-      if (isCreate) {
-        cloudDayIdsRef.current.add(day.id);
-        void upsertItineraryDayDoc(uid, day, idx, true).catch((err) => {
-          cloudDayIdsRef.current.delete(day.id);
-          setSyncError(formatSyncError(err));
-        });
-      } else {
-        if (dayDebounceRef.current[day.id]) {
-          window.clearTimeout(dayDebounceRef.current[day.id]);
-        }
-        dayDebounceRef.current[day.id] = window.setTimeout(() => {
-          delete dayDebounceRef.current[day.id];
-          void upsertItineraryDayDoc(uid, day, idx, false).catch((err) =>
-            setSyncError(formatSyncError(err)),
-          );
-        }, 1000);
-      }
-    });
   };
 
   const handleAddSpotToDay = (dayId: string, spotId: string) => {
-    if (!savedSpotIds.includes(spotId)) {
-      const nextSaved = [spotId, ...savedSpotIds];
-      setSavedSpotIds(nextSaved);
-      if (user && cloudReadyRef.current) {
-        void syncSavedSpotIds(user.uid, nextSaved).catch((err) =>
-          setSyncError(formatSyncError(err)),
-        );
-      }
-    }
-
-    const nextDays = itineraryDays.map((day) => {
-      if (day.id !== dayId) return day;
-      const defaultHours = [8, 11, 14, 17, 19];
-      const hour = defaultHours[day.stops.length % defaultHours.length];
-      return {
-        ...day,
-        stops: [
-          ...day.stops,
-          {
-            instanceId: `stop-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            spotId,
-            timeSlot: `${String(hour).padStart(2, '0')}:30`,
-            note: '',
-          },
-        ],
-      };
-    });
-
-    handleChangeItineraryDays(nextDays);
+    setSavedSpotIds((prev) => (prev.includes(spotId) ? prev : [spotId, ...prev]));
+    setItineraryDays((prev) =>
+      prev.map((day) => {
+        if (day.id !== dayId) return day;
+        const defaultHours = [8, 11, 14, 17, 19];
+        const hour = defaultHours[day.stops.length % defaultHours.length];
+        return {
+          ...day,
+          stops: [
+            ...day.stops,
+            {
+              instanceId: `stop-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              spotId,
+              timeSlot: `${String(hour).padStart(2, '0')}:30`,
+              note: '',
+            },
+          ],
+        };
+      }),
+    );
   };
 
   const handleAddCustomSpot = (spot: BaliSpot) => {
     setCustomSpots((prev) => [spot, ...prev]);
-    const nextSaved = [spot.id, ...savedSpotIds];
-    setSavedSpotIds(nextSaved);
-
-    if (user && cloudReadyRef.current) {
-      void createCustomSpotDoc(user.uid, spot).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-      void syncSavedSpotIds(user.uid, nextSaved).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-    }
+    setSavedSpotIds((prev) => (prev.includes(spot.id) ? prev : [spot.id, ...prev]));
   };
 
   const handleSaveTranslation = (item: SavedTranslation) => {
     setSavedTranslations((prev) => [item, ...prev.slice(0, 49)]);
-    if (user && cloudReadyRef.current) {
-      void createSavedTranslationDoc(user.uid, item).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-    }
   };
 
   const handleDeleteSavedTranslation = (id: string) => {
     setSavedTranslations((prev) => prev.filter((item) => item.id !== id));
-    if (user && cloudReadyRef.current) {
-      void deleteSavedTranslationDoc(user.uid, id).catch((err) =>
-        setSyncError(formatSyncError(err)),
-      );
-    }
   };
+
+  const currentTripDataSnapshot = useMemo<MemberTripData>(
+    () => ({
+      favoriteSpotIds,
+      savedSpotIds,
+      visited,
+      customSpots,
+      itineraryDays,
+      savedTranslations,
+    }),
+    [favoriteSpotIds, savedSpotIds, visited, customSpots, itineraryDays, savedTranslations],
+  );
 
   const isMyTripActive = activeSection === 'visited' || activeSection === 'emergency';
 
@@ -653,7 +563,7 @@ export default function App() {
               <span>{favoriteSpotIds.length}</span>
             </button>
 
-            {user ? (
+            {member ? (
               <button
                 type="button"
                 onClick={() => openMemberPanel('overview')}
@@ -843,7 +753,7 @@ export default function App() {
 
             {activeSection === 'member' && (
               <MemberPanelSection
-                user={user}
+                user={member}
                 profile={memberProfile}
                 initialTab={memberPanelTab}
                 spots={allSpots}
@@ -873,8 +783,10 @@ export default function App() {
       <MemberAuthModal
         open={authModalOpen}
         initialMode={authModalMode}
+        initialProfile={memberProfile}
+        initialTripData={currentTripDataSnapshot}
         onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={() => openMemberPanel('favorites')}
+        onAuthenticated={handleAuthenticated}
       />
 
       {/* Persistent Floating Local Bali Expert AI Chat Drawer */}
@@ -895,7 +807,7 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <span>{t.brand.footerTagline}</span>
             <span aria-hidden="true">·</span>
-            <span>{user ? t.brand.syncedWithGoogle : t.brand.signInToSync}</span>
+            <span>{member ? t.brand.syncedWithGoogle : t.brand.signInToSync}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-5">
