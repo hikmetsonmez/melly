@@ -87,6 +87,8 @@ export interface UiTranslationSchema {
     idrLabel: string;
     equivalentLabel: string;
     targetCurrencyAria: string;
+    swapDirectionAria: string;
+    currencyNames: Record<'EUR' | 'USD' | 'TRY' | 'GBP' | 'AUD', string>;
     benchmarks: Array<{ idr: number; label: string }>;
     periodMorning: string;
     periodMidday: string;
@@ -536,7 +538,15 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       currencyTitle: 'IDR Converter & Bali Clock',
       idrLabel: 'Indonesian Rupiah (IDR)',
       equivalentLabel: 'Equivalent',
-      targetCurrencyAria: 'Target currency',
+      targetCurrencyAria: 'Select currency',
+      swapDirectionAria: 'Swap conversion direction',
+      currencyNames: {
+        EUR: 'Euro',
+        USD: 'US Dollar',
+        TRY: 'Turkish Lira',
+        GBP: 'British Pound',
+        AUD: 'Australian Dollar',
+      },
       benchmarks: [
         { idr: 50000, label: '50k · Warung meal' },
         { idr: 150000, label: '150k · Day scooter' },
@@ -1031,7 +1041,15 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       currencyTitle: 'IDR-Rechner & Bali-Uhrzeit',
       idrLabel: 'Indonesische Rupiah (IDR)',
       equivalentLabel: 'Gegenwert',
-      targetCurrencyAria: 'Zielwährung',
+      targetCurrencyAria: 'Währung auswählen',
+      swapDirectionAria: 'Umrechnungsrichtung tauschen',
+      currencyNames: {
+        EUR: 'Euro',
+        USD: 'US-Dollar',
+        TRY: 'Türkische Lira',
+        GBP: 'Britisches Pfund',
+        AUD: 'Australischer Dollar',
+      },
       benchmarks: [
         { idr: 50000, label: '50k · Warung-Essen' },
         { idr: 150000, label: '150k · Roller/Tag' },
@@ -1526,7 +1544,15 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       currencyTitle: 'IDR Döviz ve Bali Saati',
       idrLabel: 'Endonezya Rupisi (IDR)',
       equivalentLabel: 'Karşılık',
-      targetCurrencyAria: 'Hedef para birimi',
+      targetCurrencyAria: 'Para birimi seçin',
+      swapDirectionAria: 'Çeviri yönünü tersine çevir',
+      currencyNames: {
+        EUR: 'Euro',
+        USD: 'ABD Doları',
+        TRY: 'Türk Lirası',
+        GBP: 'İngiliz Sterlini',
+        AUD: 'Avustralya Doları',
+      },
       benchmarks: [
         { idr: 50000, label: '50 bin · Warung yemeği' },
         { idr: 150000, label: '150 bin · Günlük motor' },

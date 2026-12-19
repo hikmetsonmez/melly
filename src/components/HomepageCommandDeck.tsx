@@ -35,12 +35,19 @@ interface HomepageCommandDeckProps {
   onJumpToRegion?: (region: BaliRegion) => void;
 }
 
-const CURRENCY_RATES_TO_IDR: Record<string, { symbol: string; rate: number }> = {
-  USD: { symbol: '$', rate: 16200 },
-  EUR: { symbol: '€', rate: 17500 },
-  GBP: { symbol: '£', rate: 20600 },
-  AUD: { symbol: 'A$', rate: 10500 },
-  TRY: { symbol: '₺', rate: 455 },
+type ForeignCurrencyCode = 'EUR' | 'USD' | 'TRY' | 'GBP' | 'AUD';
+
+const CURRENCY_ORDER: ForeignCurrencyCode[] = ['EUR', 'USD', 'TRY', 'GBP', 'AUD'];
+
+const CURRENCY_RATES_TO_IDR: Record<
+  ForeignCurrencyCode,
+  { symbol: string; rate: number; presets: number[] }
+> = {
+  EUR: { symbol: '€', rate: 17500, presets: [10, 50, 100, 250, 500] },
+  USD: { symbol: '$', rate: 16200, presets: [10, 50, 100, 250, 500] },
+  TRY: { symbol: '₺', rate: 455, presets: [500, 1000, 2500, 5000, 10000] },
+  GBP: { symbol: '£', rate: 20600, presets: [10, 50, 100, 250, 500] },
+  AUD: { symbol: 'A$', rate: 10500, presets: [20, 50, 100, 250, 500] },
 };
 
 export function HomepageCommandDeck({
@@ -62,11 +69,12 @@ export function HomepageCommandDeck({
   const [speakingMode, setSpeakingMode] = useState<SpeechSpeed | null>(null);
   const translateAbortRef = useRef<AbortController | null>(null);
 
-  // 2. Bali Currency Converter (Default: USD) + Live WITA Clock
-  const [currency, setCurrency] = useState<string>('USD');
+  // 2. Bali Currency Converter (Default: EUR, bidirectional IDR ⇄ Foreign) + Live WITA Clock
+  const [currency, setCurrency] = useState<ForeignCurrencyCode>('EUR');
+  const [direction, setDirection] = useState<'idr-to-foreign' | 'foreign-to-idr'>('idr-to-foreign');
   const [idrAmount, setIdrAmount] = useState<string>('150000');
   const [foreignAmount, setForeignAmount] = useState<string>(
-    (150000 / CURRENCY_RATES_TO_IDR.USD.rate).toFixed(2),
+    (150000 / CURRENCY_RATES_TO_IDR.EUR.rate).toFixed(2),
   );
   const [baliTimeLabel, setBaliTimeLabel] = useState<string>('');
   const [baliPeriodKey, setBaliPeriodKey] = useState<'morning' | 'midday' | 'golden' | 'evening' | 'fallback'>('golden');
@@ -141,7 +149,26 @@ export function HomepageCommandDeck({
 
   const activeIslandNote = islandNotes[islandNoteIdx] ?? baliDayPeriod;
 
-  const rateInfo = CURRENCY_RATES_TO_IDR[currency] ?? CURRENCY_RATES_TO_IDR.USD;
+  const rateInfo = CURRENCY_RATES_TO_IDR[currency] ?? CURRENCY_RATES_TO_IDR.EUR;
+  const numberLocale = lang === 'tr' ? 'tr-TR' : lang === 'de' ? 'de-DE' : 'en-US';
+  const formattedUnitRate = useMemo(
+    () => new Intl.NumberFormat(numberLocale).format(rateInfo.rate),
+    [numberLocale, rateInfo.rate],
+  );
+
+  const parsedIdrValue = Number(idrAmount.replace(/[^0-9.]/g, ''));
+  const parsedForeignValue = Number(foreignAmount.replace(/[^0-9.]/g, ''));
+  const formattedIdrReadout =
+    idrAmount.trim() && Number.isFinite(parsedIdrValue)
+      ? `Rp ${new Intl.NumberFormat(numberLocale).format(Math.round(Math.max(0, parsedIdrValue)))}`
+      : '';
+  const formattedForeignReadout =
+    foreignAmount.trim() && Number.isFinite(parsedForeignValue)
+      ? `${rateInfo.symbol}${new Intl.NumberFormat(numberLocale, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(Math.max(0, parsedForeignValue))}`
+      : '';
 
   const handleIdrChange = (rawIdr: string) => {
     setIdrAmount(rawIdr);
@@ -165,9 +192,20 @@ export function HomepageCommandDeck({
     setIdrAmount(String(Math.round(val * rateInfo.rate)));
   };
 
-  const handleCurrencyChange = (nextCurrency: string) => {
+  const handleCurrencyChange = (nextCurrency: ForeignCurrencyCode) => {
     setCurrency(nextCurrency);
-    const nextRate = CURRENCY_RATES_TO_IDR[nextCurrency]?.rate ?? CURRENCY_RATES_TO_IDR.USD.rate;
+    const nextRate = CURRENCY_RATES_TO_IDR[nextCurrency]?.rate ?? CURRENCY_RATES_TO_IDR.EUR.rate;
+    if (direction === 'foreign-to-idr') {
+      const cleanedForeign = foreignAmount.trim();
+      if (!cleanedForeign) {
+        setIdrAmount('');
+        return;
+      }
+      const val = Math.max(0, Number(cleanedForeign.replace(/[^0-9.]/g, '')) || 0);
+      setIdrAmount(String(Math.round(val * nextRate)));
+      return;
+    }
+
     const cleanedIdr = idrAmount.trim();
     if (!cleanedIdr) {
       setForeignAmount('');
@@ -175,6 +213,20 @@ export function HomepageCommandDeck({
     }
     const val = Math.max(0, Number(cleanedIdr.replace(/[^0-9.]/g, '')) || 0);
     setForeignAmount((val / nextRate).toFixed(2));
+  };
+
+  const handleSwapDirection = () => {
+    const nextDir = direction === 'idr-to-foreign' ? 'foreign-to-idr' : 'idr-to-foreign';
+    setDirection(nextDir);
+
+    if (nextDir === 'foreign-to-idr' && !foreignAmount.trim()) {
+      const defaultForeign = currency === 'TRY' ? 1000 : 100;
+      setForeignAmount(String(defaultForeign));
+      setIdrAmount(String(Math.round(defaultForeign * rateInfo.rate)));
+    } else if (nextDir === 'idr-to-foreign' && !idrAmount.trim()) {
+      setIdrAmount('150000');
+      setForeignAmount((150000 / rateInfo.rate).toFixed(2));
+    }
   };
 
   // 3. Trip Progress & Next Stops
@@ -517,63 +569,229 @@ export function HomepageCommandDeck({
             </span>
           </div>
 
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-            <div>
-              <label htmlFor="idr-input" className="block text-[11px] text-[#7F968B]">
-                {t.commandDeck.idrLabel}
-              </label>
-              <input
-                id="idr-input"
-                type="number"
-                min="0"
-                step="10000"
-                value={idrAmount}
-                onChange={(e) => handleIdrChange(e.target.value)}
-                className="mt-1 w-full px-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
-              />
+          {/* Quick Currency Selector + Live Exchange Rate */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label={t.commandDeck.targetCurrencyAria}
+              className="inline-flex p-0.5 bg-[#07110E] border border-[#1E372D] rounded-md"
+            >
+              {CURRENCY_ORDER.map((code) => {
+                const active = currency === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => handleCurrencyChange(code)}
+                    aria-pressed={active}
+                    className={`px-2 py-1 text-[11px] font-mono font-semibold rounded transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#173027] text-[#E5A93B]'
+                        : 'text-[#89A297] hover:text-[#F3F5F2]'
+                    }`}
+                  >
+                    {code}
+                  </button>
+                );
+              })}
             </div>
+            <span className="font-mono text-[11px] text-[#8BA398] tabular-nums">
+              1 {currency} ≈ {formattedUnitRate} IDR
+            </span>
+          </div>
 
-            <div>
-              <div className="flex items-center justify-between">
-                <label htmlFor="foreign-input" className="text-[11px] text-[#7F968B]">
-                  {t.commandDeck.equivalentLabel} ({currency})
-                </label>
-                <select
-                  value={currency}
-                  onChange={(e) => handleCurrencyChange(e.target.value)}
-                  aria-label={t.commandDeck.targetCurrencyAria}
-                  className="text-[11px] font-mono bg-transparent text-[#E5A93B] focus:outline-none cursor-pointer"
+          {/* Bidirectional Converter Inputs with Center Swap Toggle */}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2">
+            {direction === 'idr-to-foreign' ? (
+              <>
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <label htmlFor="idr-input" className="text-[11px] text-[#7F968B] truncate">
+                      {t.commandDeck.idrLabel}
+                    </label>
+                    {formattedIdrReadout && (
+                      <span className="font-mono text-[10px] text-[#668075] tabular-nums shrink-0">
+                        {formattedIdrReadout}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative mt-1">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#668075]"
+                    >
+                      Rp
+                    </span>
+                    <input
+                      id="idr-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="10000"
+                      value={idrAmount}
+                      onChange={(e) => handleIdrChange(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSwapDirection}
+                  aria-label={t.commandDeck.swapDirectionAria}
+                  title={t.commandDeck.swapDirectionAria}
+                  className="h-[38px] sm:w-[38px] px-3 sm:px-0 rounded-lg bg-[#13261F] hover:bg-[#1B352B] border border-[#244437] hover:border-[#E5A93B]/60 text-[#E5A93B] flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
                 >
-                  {Object.keys(CURRENCY_RATES_TO_IDR).map((code) => (
-                    <option key={code} value={code} className="bg-[#0D1C17] text-[#F3F5F2]">
-                      {code}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <input
-                id="foreign-input"
-                type="number"
-                min="0"
-                step="1"
-                value={foreignAmount}
-                onChange={(e) => handleForeignChange(e.target.value)}
-                className="mt-1 w-full px-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#E5A93B] focus:border-[#E5A93B] focus:outline-none"
-              />
-            </div>
+                  <ArrowLeftRight
+                    className="h-4 w-4 transition-transform duration-200"
+                    aria-hidden="true"
+                  />
+                  <span className="sm:hidden font-mono text-[11px] font-semibold">
+                    IDR ⇄ {currency}
+                  </span>
+                </button>
+
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <label htmlFor="foreign-input" className="text-[11px] text-[#7F968B] truncate">
+                      {t.commandDeck.equivalentLabel} ({currency})
+                    </label>
+                    {formattedForeignReadout && (
+                      <span className="font-mono text-[10px] text-[#E5A93B]/80 tabular-nums shrink-0">
+                        {formattedForeignReadout}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative mt-1">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#E5A93B]/80"
+                    >
+                      {rateInfo.symbol}
+                    </span>
+                    <input
+                      id="foreign-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="1"
+                      value={foreignAmount}
+                      onChange={(e) => handleForeignChange(e.target.value)}
+                      className={`w-full ${
+                        rateInfo.symbol.length > 1 ? 'pl-9' : 'pl-7'
+                      } pr-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#E5A93B] focus:border-[#E5A93B] focus:outline-none`}
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <label htmlFor="foreign-input" className="text-[11px] text-[#7F968B] truncate">
+                      {t.commandDeck.currencyNames[currency]} ({currency})
+                    </label>
+                    {formattedForeignReadout && (
+                      <span className="font-mono text-[10px] text-[#668075] tabular-nums shrink-0">
+                        {formattedForeignReadout}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative mt-1">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#668075]"
+                    >
+                      {rateInfo.symbol}
+                    </span>
+                    <input
+                      id="foreign-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="1"
+                      value={foreignAmount}
+                      onChange={(e) => handleForeignChange(e.target.value)}
+                      className={`w-full ${
+                        rateInfo.symbol.length > 1 ? 'pl-9' : 'pl-7'
+                      } pr-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#F3F5F2] focus:border-[#E5A93B] focus:outline-none`}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSwapDirection}
+                  aria-label={t.commandDeck.swapDirectionAria}
+                  title={t.commandDeck.swapDirectionAria}
+                  className="h-[38px] sm:w-[38px] px-3 sm:px-0 rounded-lg bg-[#13261F] hover:bg-[#1B352B] border border-[#244437] hover:border-[#E5A93B]/60 text-[#E5A93B] flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                >
+                  <ArrowLeftRight
+                    className="h-4 w-4 rotate-180 transition-transform duration-200"
+                    aria-hidden="true"
+                  />
+                  <span className="sm:hidden font-mono text-[11px] font-semibold">
+                    {currency} ⇄ IDR
+                  </span>
+                </button>
+
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <label htmlFor="idr-input" className="text-[11px] text-[#7F968B] truncate">
+                      {t.commandDeck.equivalentLabel} (IDR)
+                    </label>
+                    {formattedIdrReadout && (
+                      <span className="font-mono text-[10px] text-[#E5A93B]/80 tabular-nums shrink-0">
+                        {formattedIdrReadout}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative mt-1">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-[#E5A93B]/80"
+                    >
+                      Rp
+                    </span>
+                    <input
+                      id="idr-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="10000"
+                      value={idrAmount}
+                      onChange={(e) => handleIdrChange(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 font-mono text-sm tabular-nums bg-[#07110E] border border-[#1E372D] rounded-lg text-[#E5A93B] focus:border-[#E5A93B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {t.commandDeck.benchmarks.map((b) => (
-              <button
-                key={b.idr}
-                type="button"
-                onClick={() => handleIdrChange(String(b.idr))}
-                className="px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#B5C4BC] bg-[#13261F] hover:bg-[#1B352B] hover:text-[#F3F5F2] rounded-md transition-colors cursor-pointer"
-              >
-                {b.label}
-              </button>
-            ))}
+            {direction === 'idr-to-foreign'
+              ? t.commandDeck.benchmarks.map((b) => (
+                  <button
+                    key={b.idr}
+                    type="button"
+                    onClick={() => handleIdrChange(String(b.idr))}
+                    className="px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#B5C4BC] bg-[#13261F] hover:bg-[#1B352B] hover:text-[#F3F5F2] rounded-md transition-colors cursor-pointer"
+                  >
+                    {b.label}
+                  </button>
+                ))
+              : rateInfo.presets.map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    onClick={() => handleForeignChange(String(amount))}
+                    className="px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#B5C4BC] bg-[#13261F] hover:bg-[#1B352B] hover:text-[#F3F5F2] rounded-md transition-colors cursor-pointer"
+                  >
+                    {rateInfo.symbol}
+                    {new Intl.NumberFormat(numberLocale).format(amount)}
+                  </button>
+                ))}
           </div>
         </div>
 
