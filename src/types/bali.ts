@@ -15,6 +15,34 @@ export interface MemberProfile {
   createdAt?: string;
 }
 
+export type ExpenseCategory =
+  | 'food'
+  | 'transport'
+  | 'accommodation'
+  | 'transfer'
+  | 'tour';
+
+export interface TripExpense {
+  id: string;
+  country: string;
+  category: ExpenseCategory;
+  title: string;
+  date: string; // YYYY-MM-DD
+  inputCurrency: string; // e.g. 'IDR', 'EUR', 'USD', 'TRY', 'THB', 'JPY'
+  inputAmount: number;
+  amountIdr: number;
+  amountEur: number;
+  amountUsd: number;
+  rateIdrPerEur: number;
+  rateIdrPerUsd: number;
+  createdAt: string;
+}
+
+export interface CountryBudgetConfig {
+  targetEur: number;
+  defaultCurrency: string;
+}
+
 export type BaliRegion =
   | 'Uluwatu'
   | 'Ubud'

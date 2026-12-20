@@ -498,6 +498,7 @@ export interface UiTranslationSchema {
     errInvalidCredentials: string;
     errTooManyRequests: string;
     errGeneric: string;
+    switchToRegisterHint: string;
   };
   memberPanel: {
     kicker: string;
@@ -512,10 +513,12 @@ export interface UiTranslationSchema {
     statVisited: string;
     statItineraryDays: string;
     statSavedItems: string;
+    statExpenses: string;
     statStopsSub: (stops: number) => string;
     statExplorePctSub: (pct: number) => string;
     statSavedSub: (translations: number, custom: number) => string;
     tabFavorites: string;
+    tabExpenses: string;
     tabOverview: string;
     tabProfile: string;
     favoritesTitle: string;
@@ -564,6 +567,56 @@ export interface UiTranslationSchema {
     wrongCurrentPasswordErr: string;
     exportBackupBtn: string;
     exportBackupHint: string;
+  };
+  expenseCalc: {
+    title: string;
+    subtitle: string;
+    refreshRates: string;
+    rateLiveLabel: string;
+    rateRefLabel: string;
+    allCountriesBtn: string;
+    addCountryBtn: string;
+    countryNamePlaceholder: string;
+    createCountryBtn: string;
+    addExpenseHeading: (country: string) => string;
+    amountLabel: string;
+    currencyLabel: string;
+    descriptionLabel: string;
+    descriptionPlaceholder: string;
+    dateLabel: string;
+    addBtn: string;
+    errInvalidAmount: string;
+    autoConvertPreview: string;
+    autoConvertHint: string;
+    chartTitle: string;
+    totalLabel: string;
+    perPersonLabel: (people: number) => string;
+    splitLabel: string;
+    insightLine: (dailyEur: string, topCategory: string, topPct: number) => string;
+    budgetGoalLabel: string;
+    overBudgetLabel: (overBy: string) => string;
+    categoryBreakdownTitle: string;
+    clearFilterBtn: string;
+    tableTitle: string;
+    exportCsvBtn: string;
+    emptyTitle: string;
+    emptyBody: string;
+    colItem: string;
+    colIdr: string;
+    deleteAria: string;
+    summaryCountriesTitle: string;
+    summaryCountriesEmpty: string;
+    openCalculatorBtn: string;
+    countryCountLabel: (count: number) => string;
+    entriesUnit: string;
+    inspectCountryBtn: string;
+    categories: {
+      food: string;
+      transport: string;
+      accommodation: string;
+      transfer: string;
+      tour: string;
+    };
   };
 }
 
@@ -1111,6 +1164,7 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       errInvalidCredentials: 'Incorrect email or password. Please check your details and try again.',
       errTooManyRequests: 'Too many attempts. Please wait a moment before trying again.',
       errGeneric: 'Could not complete authentication. Please try again.',
+      switchToRegisterHint: 'New here? Switch to Create Account with these details →',
     },
     memberPanel: {
       kicker: 'Member Dashboard',
@@ -1125,10 +1179,12 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       statVisited: 'Visited Places',
       statItineraryDays: 'Planned Days',
       statSavedItems: 'Phrases & Custom',
+      statExpenses: 'Trip Spending',
       statStopsSub: (stops) => `${stops} scheduled stops`,
       statExplorePctSub: (pct) => `${pct}% of island explored`,
       statSavedSub: (translations, custom) => `${translations} phrases · ${custom} custom`,
       tabFavorites: 'Favorites',
+      tabExpenses: 'Trip Budget',
       tabOverview: 'Overview & Resume',
       tabProfile: 'Profile & Settings',
       favoritesTitle: 'Your Favorite Bali Spots',
@@ -1177,6 +1233,56 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       wrongCurrentPasswordErr: 'Current password is incorrect.',
       exportBackupBtn: 'Download Trip Backup (JSON)',
       exportBackupHint: 'Export a copy of all your favorites, itinerary days, visited notes, and saved phrases.',
+    },
+    expenseCalc: {
+      title: 'Trip Budget & Tour Calculator',
+      subtitle: 'Log food, transport, accommodation, transfers, and tours per country with automatic IDR, EUR & USD conversion.',
+      refreshRates: 'Refresh live rates',
+      rateLiveLabel: 'Live FX',
+      rateRefLabel: 'Ref FX',
+      allCountriesBtn: 'All Countries',
+      addCountryBtn: 'Add Country',
+      countryNamePlaceholder: 'Country name (e.g. Vietnam, Portugal)',
+      createCountryBtn: 'Add',
+      addExpenseHeading: (country) => `Add Expense — ${country}`,
+      amountLabel: 'Amount',
+      currencyLabel: 'Currency',
+      descriptionLabel: 'Short Note (optional)',
+      descriptionPlaceholder: 'e.g. Ubud lunch, airport taxi...',
+      dateLabel: 'Date',
+      addBtn: 'Save Expense',
+      errInvalidAmount: 'Please enter a valid amount greater than 0.',
+      autoConvertPreview: 'Auto-saved in',
+      autoConvertHint: 'Type any price in IDR or local currency to automatically calculate & save EUR and USD columns.',
+      chartTitle: 'Spending Distribution',
+      totalLabel: 'Total',
+      perPersonLabel: (people) => `Per person (÷${people})`,
+      splitLabel: 'Split',
+      insightLine: (dailyEur, topCategory, topPct) => `Daily average: ${dailyEur} · Top category: ${topCategory} (${topPct}%)`,
+      budgetGoalLabel: 'Country Budget',
+      overBudgetLabel: (overBy) => `+${overBy} over`,
+      categoryBreakdownTitle: 'Category Breakdown (click to filter)',
+      clearFilterBtn: 'Show all',
+      tableTitle: 'Recorded Expenses',
+      exportCsvBtn: 'Export CSV',
+      emptyTitle: 'No expenses logged yet',
+      emptyBody: 'Pick a category above, enter a price in IDR or local currency, and it will be saved with EUR & USD columns automatically.',
+      colItem: 'Category & Note',
+      colIdr: 'IDR (Rp)',
+      deleteAria: 'Delete expense',
+      summaryCountriesTitle: 'Country-by-Country Spending Charts',
+      summaryCountriesEmpty: 'Track your food, transport, stay, transfer, and tour costs per country to compare visual charts here.',
+      openCalculatorBtn: 'Open Calculator',
+      countryCountLabel: (count) => `${count} countries`,
+      entriesUnit: 'items',
+      inspectCountryBtn: 'Open country chart & table',
+      categories: {
+        food: 'Food',
+        transport: 'Transport',
+        accommodation: 'Stay',
+        transfer: 'Transfer',
+        tour: 'Tour',
+      },
     },
   },
 
@@ -1723,6 +1829,7 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       errInvalidCredentials: 'E-Mail oder Passwort falsch. Bitte überprüfe deine Eingaben.',
       errTooManyRequests: 'Zu viele Versuche. Bitte warte einen Moment.',
       errGeneric: 'Anmeldung konnte nicht abgeschlossen werden.',
+      switchToRegisterHint: 'Noch kein Konto? Mit diesen Daten direkt registrieren →',
     },
     memberPanel: {
       kicker: 'Mitgliederbereich',
@@ -1737,10 +1844,12 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       statVisited: 'Besuchte Orte',
       statItineraryDays: 'Geplante Tage',
       statSavedItems: 'Sätze & Eigene Orte',
+      statExpenses: 'Reiseausgaben',
       statStopsSub: (stops) => `${stops} geplante Stopps`,
       statExplorePctSub: (pct) => `${pct}% der Insel entdeckt`,
       statSavedSub: (translations, custom) => `${translations} Sätze · ${custom} eigene`,
       tabFavorites: 'Favoriten',
+      tabExpenses: 'Reisebudget',
       tabOverview: 'Übersicht & Weiter',
       tabProfile: 'Profil & Einstellungen',
       favoritesTitle: 'Deine Bali-Favoriten',
@@ -1789,6 +1898,56 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       wrongCurrentPasswordErr: 'Das aktuelle Passwort ist falsch.',
       exportBackupBtn: 'Reise-Backup laden (JSON)',
       exportBackupHint: 'Exportiere alle Favoriten, Reisetage, Notizen und Übersetzungen als Datei.',
+    },
+    expenseCalc: {
+      title: 'Reisebudget & Tour-Rechner',
+      subtitle: 'Erfasse Essen, Transport, Unterkunft, Transfer und Touren pro Land mit automatischer IDR-, EUR- & USD-Umrechnung.',
+      refreshRates: 'Kurse aktualisieren',
+      rateLiveLabel: 'Live-Kurs',
+      rateRefLabel: 'Ref-Kurs',
+      allCountriesBtn: 'Alle Länder',
+      addCountryBtn: 'Land hinzufügen',
+      countryNamePlaceholder: 'Land (z. B. Vietnam, Portugal)',
+      createCountryBtn: 'Hinzufügen',
+      addExpenseHeading: (country) => `Ausgabe erfassen — ${country}`,
+      amountLabel: 'Betrag',
+      currencyLabel: 'Währung',
+      descriptionLabel: 'Kurze Notiz (optional)',
+      descriptionPlaceholder: 'z. B. Warung-Abendessen, Roller...',
+      dateLabel: 'Datum',
+      addBtn: 'Speichern',
+      errInvalidAmount: 'Bitte gib einen gültigen Betrag über 0 ein.',
+      autoConvertPreview: 'Automatisch gespeichert als',
+      autoConvertHint: 'Gib einen Preis in IDR oder Landeswährung ein — EUR und USD werden automatisch berechnet und gespeichert.',
+      chartTitle: 'Ausgabenverteilung',
+      totalLabel: 'Gesamt',
+      perPersonLabel: (people) => `Pro Person (÷${people})`,
+      splitLabel: 'Aufteilen',
+      insightLine: (dailyEur, topCategory, topPct) => `Tagesdurchschnitt: ${dailyEur} · Höchster Posten: ${topCategory} (${topPct}%)`,
+      budgetGoalLabel: 'Länderbudget',
+      overBudgetLabel: (overBy) => `+${overBy} drüber`,
+      categoryBreakdownTitle: 'Kategorien (Klick zum Filtern)',
+      clearFilterBtn: 'Alle zeigen',
+      tableTitle: 'Erfasste Ausgaben',
+      exportCsvBtn: 'CSV laden',
+      emptyTitle: 'Noch keine Ausgaben gespeichert',
+      emptyBody: 'Wähle oben eine Kategorie und gib einen Betrag ein — EUR & USD werden automatisch mitgespeichert.',
+      colItem: 'Kategorie & Notiz',
+      colIdr: 'IDR (Rp)',
+      deleteAria: 'Ausgabe löschen',
+      summaryCountriesTitle: 'Ausgaben-Grafiken pro Land',
+      summaryCountriesEmpty: 'Erfasse deine Reisekosten pro Land, um hier übersichtliche Länder-Grafiken zu vergleichen.',
+      openCalculatorBtn: 'Rechner öffnen',
+      countryCountLabel: (count) => `${count} Länder`,
+      entriesUnit: 'Einträge',
+      inspectCountryBtn: 'Länder-Grafik & Tabelle öffnen',
+      categories: {
+        food: 'Essen',
+        transport: 'Transport',
+        accommodation: 'Unterkunft',
+        transfer: 'Transfer',
+        tour: 'Tour',
+      },
     },
   },
 
@@ -2335,6 +2494,7 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       errInvalidCredentials: 'E-posta veya şifre hatalı. Bilgilerinizi kontrol edip tekrar deneyin.',
       errTooManyRequests: 'Çok fazla deneme yapıldı. Lütfen kısa bir süre bekleyip tekrar deneyin.',
       errGeneric: 'İşlem tamamlanamadı. Lütfen tekrar deneyin.',
+      switchToRegisterHint: 'Henüz kayıt olmadınız mı? Bu bilgilerle Kayıt Ol sekmesine geçin →',
     },
     memberPanel: {
       kicker: 'Profesyonel Üye Paneli',
@@ -2349,11 +2509,13 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       statVisited: 'Gezilen Yerler',
       statItineraryDays: 'Planlanan Günler',
       statSavedItems: 'Çeviri & Özel Mekan',
+      statExpenses: 'Toplam Harcama',
       statStopsSub: (stops) => `${stops} planlı durak`,
       statExplorePctSub: (pct) => `Adanın %${pct}’i keşfedildi`,
       statSavedSub: (translations, custom) => `${translations} ifade · ${custom} özel mekan`,
       tabFavorites: 'Favorilerim',
-      tabOverview: 'Genel Bakış & Devam Et',
+      tabExpenses: 'Hesaplama',
+      tabOverview: 'Özet & Devam Et',
       tabProfile: 'Profil & Ayarlar',
       favoritesTitle: 'Favori Bali Mekanlarınız',
       favoritesSubtitle: 'Kalp ile beğendiğiniz tapınak, plaj ve restoranlara tek yerden ulaşın, dilediğiniz güne ekleyin.',
@@ -2400,7 +2562,57 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiTranslationSchema> = {
       passwordChangedToast: 'Şifreniz başarıyla güncellendi.',
       wrongCurrentPasswordErr: 'Mevcut şifreniz hatalı.',
       exportBackupBtn: 'Seyahat Yedeğini İndir (JSON)',
-      exportBackupHint: 'Tüm favorilerinizi, günlük rotalarınızı, ziyaret notlarınızı ve kayıtlı ifadelerinizi yedekleyin.',
+      exportBackupHint: 'Tüm favorilerinizi, günlük rotalarınızı, harcamalarınızı, ziyaret notlarınızı ve kayıtlı ifadelerinizi yedekleyin.',
+    },
+    expenseCalc: {
+      title: 'Tur ve Harcama Hesaplama',
+      subtitle: 'Yemek, ulaşım, konaklama, transfer ve tur giderlerinizi ülke ülke girin; IDR yazdığınızda EUR ve USD otomatik hesaplanıp kaydedilsin.',
+      refreshRates: 'Güncel kuru yenile',
+      rateLiveLabel: 'Güncel Kur',
+      rateRefLabel: 'Referans Kur',
+      allCountriesBtn: 'Tüm Ülkeler',
+      addCountryBtn: 'Ülke Ekle',
+      countryNamePlaceholder: 'Ülke adı (örn: Vietnam, Portekiz)',
+      createCountryBtn: 'Ekle',
+      addExpenseHeading: (country) => `Harcama Ekle — ${country}`,
+      amountLabel: 'Tutar',
+      currencyLabel: 'Para Birimi',
+      descriptionLabel: 'Kısa Açıklama (isteğe bağlı)',
+      descriptionPlaceholder: 'Örn: Ubud akşam yemeği, havalimanı transferi...',
+      dateLabel: 'Tarih',
+      addBtn: 'Harcamayı Ekle',
+      errInvalidAmount: 'Lütfen 0’dan büyük geçerli bir tutar girin.',
+      autoConvertPreview: 'Otomatik kaydedilecek tutar',
+      autoConvertHint: 'Endonezya Rupisi (IDR) veya yerel tutar yazdığınızda EUR ve USD karşılığı güncel kurla otomatik hesaplanıp sütunlara kaydedilir.',
+      chartTitle: 'Kategori Dağılım Grafiği',
+      totalLabel: 'Toplam',
+      perPersonLabel: (people) => `Kişi başı (÷${people})`,
+      splitLabel: 'Kişi sayısı',
+      insightLine: (dailyEur, topCategory, topPct) => `Günlük ortalama: ${dailyEur} · En yüksek kalem: ${topCategory} (%${topPct})`,
+      budgetGoalLabel: 'Ülke Hedef Bütçesi',
+      overBudgetLabel: (overBy) => `+${overBy} aşıldı`,
+      categoryBreakdownTitle: 'Kategori Bazlı Grafik (filtrelemek için tıklayın)',
+      clearFilterBtn: 'Tümünü göster',
+      tableTitle: 'Kayıtlı Harcamalar',
+      exportCsvBtn: 'CSV İndir',
+      emptyTitle: 'Henüz harcama eklenmedi',
+      emptyBody: 'Yukarıdan kategori seçip IDR veya yerel tutarı yazın; sistem EUR ve USD sütunlarını otomatik hesaplayıp hesabınıza kaydeder.',
+      colItem: 'Kategori & Açıklama',
+      colIdr: 'IDR (Rp)',
+      deleteAria: 'Harcamayı sil',
+      summaryCountriesTitle: 'Ülke Ülke Harcama Grafikleri',
+      summaryCountriesEmpty: 'Hesaplama bölümünden ülke ülke harcama eklediğinizde her ülkenin kategori grafiği burada özet olarak görünür.',
+      openCalculatorBtn: 'Hesaplamayı Aç',
+      countryCountLabel: (count) => `${count} ülke`,
+      entriesUnit: 'kayıt',
+      inspectCountryBtn: 'Ülke grafiğini ve tabloyu aç',
+      categories: {
+        food: 'Yemek',
+        transport: 'Ulaşım',
+        accommodation: 'Konaklama',
+        transfer: 'Transfer',
+        tour: 'Tur',
+      },
     },
   },
 };

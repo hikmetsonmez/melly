@@ -26,10 +26,12 @@ import {
 } from './services/memberAuthApi';
 import type {
   BaliSpot,
+  CountryBudgetConfig,
   ItineraryDay,
   MemberProfile,
   NavSection,
   SavedTranslation,
+  TripExpense,
   VisitedRecord,
 } from './types/bali';
 import {
@@ -37,19 +39,23 @@ import {
   DEFAULT_ITINERARY_DAYS,
   DEFAULT_MEMBER_PROFILE,
   DEFAULT_SAVED_SPOT_IDS,
+  loadCountryBudgets,
   loadCustomSpots,
   loadFavoriteSpotIds,
   loadItineraryDays,
   loadMemberProfile,
   loadSavedSpotIds,
   loadSavedTranslations,
+  loadTripExpenses,
   loadVisitedRecords,
+  saveCountryBudgets,
   saveCustomSpots,
   saveFavoriteSpotIds,
   saveItineraryDays,
   saveMemberProfile,
   saveSavedSpotIds,
   saveSavedTranslations,
+  saveTripExpenses,
   saveVisitedRecords,
 } from './utils/storage';
 
@@ -99,6 +105,10 @@ export default function App() {
   const [savedTranslations, setSavedTranslations] = useState<SavedTranslation[]>(() =>
     loadSavedTranslations(),
   );
+  const [expenses, setExpenses] = useState<TripExpense[]>(() => loadTripExpenses());
+  const [countryBudgets, setCountryBudgets] = useState<Record<string, CountryBudgetConfig>>(() =>
+    loadCountryBudgets(),
+  );
 
   // Skip immediate round-trip sync right after hydrating from server
   const skipNextSyncRef = useRef(false);
@@ -139,6 +149,12 @@ export default function App() {
       tripData.itineraryDays.length > 0 ? tripData.itineraryDays : DEFAULT_ITINERARY_DAYS,
     );
     setSavedTranslations(tripData.savedTranslations);
+    setExpenses(Array.isArray(tripData.expenses) ? tripData.expenses : []);
+    setCountryBudgets(
+      tripData.countryBudgets && typeof tripData.countryBudgets === 'object'
+        ? tripData.countryBudgets
+        : {},
+    );
     setSyncError(null);
   };
 
@@ -241,6 +257,8 @@ export default function App() {
       customSpots,
       itineraryDays,
       savedTranslations,
+      expenses,
+      countryBudgets,
     };
 
     syncTimerRef.current = window.setTimeout(() => {
@@ -264,6 +282,8 @@ export default function App() {
     customSpots,
     itineraryDays,
     savedTranslations,
+    expenses,
+    countryBudgets,
     t.common.syncGenericError,
   ]);
 
@@ -296,6 +316,14 @@ export default function App() {
     saveSavedTranslations(savedTranslations);
   }, [savedTranslations]);
 
+  useEffect(() => {
+    saveTripExpenses(expenses);
+  }, [expenses]);
+
+  useEffect(() => {
+    saveCountryBudgets(countryBudgets);
+  }, [countryBudgets]);
+
   const openAuthModal = (mode: AuthModalMode = 'login') => {
     setAuthModalMode(mode);
     setAuthModalOpen(true);
@@ -325,6 +353,8 @@ export default function App() {
     setFavoriteSpotIds(DEFAULT_FAVORITE_SPOT_IDS);
     setItineraryDays(DEFAULT_ITINERARY_DAYS);
     setSavedTranslations([]);
+    setExpenses([]);
+    setCountryBudgets({});
   };
 
   const handleUpdateProfile = async (nextProfile: MemberProfile) => {
@@ -452,6 +482,21 @@ export default function App() {
     setSavedTranslations((prev) => prev.filter((item) => item.id !== id));
   };
 
+  const handleAddExpense = (expense: TripExpense) => {
+    setExpenses((prev) => [expense, ...prev]);
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    setExpenses((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleUpdateCountryBudget = (country: string, config: CountryBudgetConfig) => {
+    setCountryBudgets((prev) => ({
+      ...prev,
+      [country]: config,
+    }));
+  };
+
   const currentTripDataSnapshot = useMemo<MemberTripData>(
     () => ({
       favoriteSpotIds,
@@ -460,8 +505,19 @@ export default function App() {
       customSpots,
       itineraryDays,
       savedTranslations,
+      expenses,
+      countryBudgets,
     }),
-    [favoriteSpotIds, savedSpotIds, visited, customSpots, itineraryDays, savedTranslations],
+    [
+      favoriteSpotIds,
+      savedSpotIds,
+      visited,
+      customSpots,
+      itineraryDays,
+      savedTranslations,
+      expenses,
+      countryBudgets,
+    ],
   );
 
   const isMyTripActive = activeSection === 'visited' || activeSection === 'emergency';
@@ -763,12 +819,17 @@ export default function App() {
                 customSpots={customSpots}
                 itineraryDays={itineraryDays}
                 savedTranslations={savedTranslations}
+                expenses={expenses}
+                countryBudgets={countryBudgets}
                 onOpenAuthModal={openAuthModal}
                 onSignOut={handleSignOut}
                 onUpdateProfile={handleUpdateProfile}
                 onToggleFavorite={handleToggleFavorite}
                 onToggleVisited={handleToggleVisited}
                 onAddSpotToDay={handleAddSpotToDay}
+                onAddExpense={handleAddExpense}
+                onDeleteExpense={handleDeleteExpense}
+                onUpdateCountryBudget={handleUpdateCountryBudget}
                 onOpenSpotDetail={handleOpenSpotDetail}
                 onNavigate={handleNavigate}
               />

@@ -596,6 +596,98 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  // Live Exchange Rates (base: EUR) with 6-hour cache & reliable fallback
+  const FALLBACK_FX_RATES_FROM_EUR: Record<string, number> = {
+    EUR: 1,
+    USD: 1.08,
+    IDR: 17500,
+    TRY: 38.5,
+    GBP: 0.85,
+    AUD: 1.66,
+    THB: 37.2,
+    JPY: 164.0,
+    SGD: 1.45,
+    MYR: 4.82,
+    VND: 27400,
+    CHF: 0.95,
+  };
+  let cachedFxPayload: {
+    base: 'EUR';
+    rates: Record<string, number>;
+    updatedAt: string;
+    source: 'live' | 'fallback';
+    expiresAt: number;
+  } | null = null;
+
+  app.get('/api/exchange-rates', async (req: Request, res: Response) => {
+    const forceRefresh = req.query.refresh === '1';
+    if (!forceRefresh && cachedFxPayload && cachedFxPayload.expiresAt > Date.now()) {
+      res.setHeader('Cache-Control', 'public, max-age=1800');
+      res.json({
+        base: cachedFxPayload.base,
+        rates: cachedFxPayload.rates,
+        updatedAt: cachedFxPayload.updatedAt,
+        source: cachedFxPayload.source,
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const upstream = await fetch('https://open.er-api.com/v6/latest/EUR', {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!upstream.ok) {
+        throw new Error(`FX upstream HTTP ${upstream.status}`);
+      }
+      const data = (await upstream.json()) as {
+        result?: string;
+        rates?: Record<string, unknown>;
+        time_last_update_utc?: string;
+      };
+      if (data.result !== 'success' || !data.rates || typeof data.rates !== 'object') {
+        throw new Error('Unexpected FX response');
+      }
+
+      const merged: Record<string, number> = { ...FALLBACK_FX_RATES_FROM_EUR };
+      for (const code of Object.keys(FALLBACK_FX_RATES_FROM_EUR)) {
+        const val = Number(data.rates[code]);
+        if (Number.isFinite(val) && val > 0) {
+          merged[code] = val;
+        }
+      }
+      merged.EUR = 1;
+
+      cachedFxPayload = {
+        base: 'EUR',
+        rates: merged,
+        updatedAt: new Date().toISOString(),
+        source: 'live',
+        expiresAt: Date.now() + 6 * 60 * 60 * 1000,
+      };
+      res.setHeader('Cache-Control', 'public, max-age=1800');
+      res.json({
+        base: cachedFxPayload.base,
+        rates: cachedFxPayload.rates,
+        updatedAt: cachedFxPayload.updatedAt,
+        source: cachedFxPayload.source,
+      });
+    } catch {
+      const fallbackNow = {
+        base: 'EUR' as const,
+        rates: FALLBACK_FX_RATES_FROM_EUR,
+        updatedAt: new Date().toISOString(),
+        source: 'fallback' as const,
+      };
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.json(fallbackNow);
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
   app.get('/api/bali-conditions', async (req: Request, res: Response) => {
     const requestedZone =
       typeof req.query.zone === 'string' ? req.query.zone.toLowerCase() : 'uluwatu';

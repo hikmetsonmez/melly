@@ -48,11 +48,13 @@ export function MemberAuthModal({
   const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [suggestRegisterSwitch, setSuggestRegisterSwitch] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setMode(initialMode);
     setErrorMessage(null);
+    setSuggestRegisterSwitch(false);
   }, [open, initialMode]);
 
   useEffect(() => {
@@ -68,18 +70,31 @@ export function MemberAuthModal({
 
   if (!open) return null;
 
-  const mapAuthError = (err: unknown): string => {
+  const mapAuthError = (err: unknown): { message: string; showRegisterHint: boolean } => {
     if (err instanceof MemberAuthApiError) {
-      if (err.code === 'INVALID_EMAIL') return t.authModal.errInvalidEmail;
-      if (err.code === 'WEAK_PASSWORD') return t.authModal.errWeakPassword;
-      if (err.code === 'EMAIL_IN_USE') return t.authModal.errEmailInUse;
-      if (err.code === 'INVALID_CREDENTIALS') return t.authModal.errInvalidCredentials;
-      if (err.code === 'TOO_MANY_REQUESTS') return t.authModal.errTooManyRequests;
+      if (err.code === 'INVALID_EMAIL') {
+        return { message: t.authModal.errInvalidEmail, showRegisterHint: false };
+      }
+      if (err.code === 'WEAK_PASSWORD') {
+        return { message: t.authModal.errWeakPassword, showRegisterHint: false };
+      }
+      if (err.code === 'EMAIL_IN_USE') {
+        return { message: t.authModal.errEmailInUse, showRegisterHint: false };
+      }
+      if (err.code === 'INVALID_CREDENTIALS') {
+        return {
+          message: t.authModal.errInvalidCredentials,
+          showRegisterHint: mode === 'login',
+        };
+      }
+      if (err.code === 'TOO_MANY_REQUESTS') {
+        return { message: t.authModal.errTooManyRequests, showRegisterHint: false };
+      }
     }
     if (err instanceof TypeError) {
-      return t.common.authNetworkError;
+      return { message: t.common.authNetworkError, showRegisterHint: false };
     }
-    return t.authModal.errGeneric;
+    return { message: t.authModal.errGeneric, showRegisterHint: false };
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -89,16 +104,19 @@ export function MemberAuthModal({
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setErrorMessage(t.authModal.errInvalidEmail);
+      setSuggestRegisterSwitch(false);
       return;
     }
 
     if (password.length < 6) {
       setErrorMessage(t.authModal.errWeakPassword);
+      setSuggestRegisterSwitch(false);
       return;
     }
 
     setSubmitting(true);
     setErrorMessage(null);
+    setSuggestRegisterSwitch(false);
 
     try {
       const result =
@@ -121,7 +139,9 @@ export function MemberAuthModal({
       onAuthenticated(result.member, result.tripData);
       onClose();
     } catch (err) {
-      setErrorMessage(mapAuthError(err));
+      const mapped = mapAuthError(err);
+      setErrorMessage(mapped.message);
+      setSuggestRegisterSwitch(mapped.showRegisterHint);
     } finally {
       setSubmitting(false);
     }
@@ -132,15 +152,14 @@ export function MemberAuthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="member-auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#030806]/82 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4 bg-[#030806]/82 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !submitting) {
           onClose();
         }
       }}
     >
-      <div className="relative w-full max-w-[448px] overflow-hidden rounded-3xl border border-[#223F33] bg-[#0B1914] shadow-2xl shadow-black/75">
-        {/* Top Accent Strip */}
+      <div className="relative my-auto w-full max-w-[448px] overflow-hidden rounded-3xl border border-[#223F33] bg-[#0B1914] shadow-2xl shadow-black/75">
         <div
           aria-hidden="true"
           className="h-1 w-full bg-gradient-to-r from-[#10B981] via-[#E5A93B] to-[#10B981]"
@@ -152,9 +171,7 @@ export function MemberAuthModal({
             <div className="flex items-center gap-2.5">
               <BrandIcon className="h-8 w-8 shrink-0" />
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5A93B]">
-                  {t.authModal.kicker}
-                </p>
+                <p className="text-xs font-medium text-[#E5A93B]">{t.authModal.kicker}</p>
                 <h2
                   id="member-auth-modal-title"
                   className="font-display text-xl sm:text-2xl font-bold text-[#F3F5F2] leading-tight mt-0.5"
@@ -191,8 +208,9 @@ export function MemberAuthModal({
               onClick={() => {
                 setMode('login');
                 setErrorMessage(null);
+                setSuggestRegisterSwitch(false);
               }}
-              className={`py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'login'
                   ? 'bg-[#173027] text-[#F3F5F2] shadow-sm'
                   : 'text-[#8BA398] hover:text-[#F3F5F2]'
@@ -207,8 +225,9 @@ export function MemberAuthModal({
               onClick={() => {
                 setMode('register');
                 setErrorMessage(null);
+                setSuggestRegisterSwitch(false);
               }}
-              className={`py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
+              className={`py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                 mode === 'register'
                   ? 'bg-[#173027] text-[#E5A93B] shadow-sm'
                   : 'text-[#8BA398] hover:text-[#F3F5F2]'
@@ -218,19 +237,34 @@ export function MemberAuthModal({
             </button>
           </div>
 
-          {/* Inline Error Alert */}
+          {/* Inline Error Alert with One-Click Switch to Register */}
           {errorMessage && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-[#7F1D1D] bg-[#2A1215] p-3.5 text-xs text-[#FCA5A5] leading-relaxed flex items-start gap-2.5"
+              className="mt-4 rounded-xl border border-[#7F1D1D] bg-[#2A1215] p-3.5 text-xs text-[#FCA5A5] leading-relaxed space-y-2"
             >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <p>{errorMessage}</p>
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <p>{errorMessage}</p>
+              </div>
+              {suggestRegisterSwitch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register');
+                    setErrorMessage(null);
+                    setSuggestRegisterSwitch(false);
+                  }}
+                  className="ml-6 inline-flex items-center font-semibold text-[#E5A93B] hover:text-[#F5C45E] underline cursor-pointer"
+                >
+                  {t.authModal.switchToRegisterHint}
+                </button>
+              )}
             </div>
           )}
 
           {/* Direct Email & Password Form */}
-          <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
+          <form noValidate onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
             {mode === 'register' && (
               <div>
                 <div className="flex items-center justify-between">
@@ -278,7 +312,6 @@ export function MemberAuthModal({
                 <input
                   id="member-auth-email"
                   type="email"
-                  required
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -304,8 +337,6 @@ export function MemberAuthModal({
                 <input
                   id="member-auth-password"
                   type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
                   autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

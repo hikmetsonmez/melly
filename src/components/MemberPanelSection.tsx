@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  Calculator,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -16,7 +17,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Star,
   UserPlus,
 } from 'lucide-react';
@@ -30,16 +30,24 @@ import {
 import type {
   BaliRegion,
   BaliSpot,
+  CountryBudgetConfig,
   ItineraryDay,
   MemberProfile,
   NavSection,
   SavedTranslation,
+  TripExpense,
   VisitedRecord,
 } from '../types/bali';
 import type { AuthModalMode } from './MemberAuthModal';
 import { SpotMedia, SpotThumb } from './SpotMedia';
+import {
+  CountrySpendingSummaryGrid,
+  DEFAULT_EXPENSE_COUNTRY,
+  formatMoney,
+  TripExpenseCalculator,
+} from './TripExpenseCalculator';
 
-export type MemberPanelTab = 'favorites' | 'overview' | 'profile';
+export type MemberPanelTab = 'favorites' | 'expenses' | 'overview' | 'profile';
 
 const ALL_BALI_REGIONS: BaliRegion[] = [
   'Uluwatu',
@@ -73,12 +81,17 @@ interface MemberPanelSectionProps {
   customSpots: BaliSpot[];
   itineraryDays: ItineraryDay[];
   savedTranslations: SavedTranslation[];
+  expenses: TripExpense[];
+  countryBudgets: Record<string, CountryBudgetConfig>;
   onOpenAuthModal: (mode: AuthModalMode) => void;
   onSignOut: () => Promise<void>;
   onUpdateProfile: (nextProfile: MemberProfile) => Promise<void>;
   onToggleFavorite: (spotId: string) => void;
   onToggleVisited: (spotId: string) => void;
   onAddSpotToDay: (dayId: string, spotId: string) => void;
+  onAddExpense: (expense: TripExpense) => void;
+  onDeleteExpense: (id: string) => void;
+  onUpdateCountryBudget: (country: string, config: CountryBudgetConfig) => void;
   onOpenSpotDetail: (spotId: string) => void;
   onNavigate: (section: NavSection) => void;
 }
@@ -94,17 +107,23 @@ export function MemberPanelSection({
   customSpots,
   itineraryDays,
   savedTranslations,
+  expenses,
+  countryBudgets,
   onOpenAuthModal,
   onSignOut,
   onUpdateProfile,
   onToggleFavorite,
   onToggleVisited,
   onAddSpotToDay,
+  onAddExpense,
+  onDeleteExpense,
+  onUpdateCountryBudget,
   onOpenSpotDetail,
   onNavigate,
 }: MemberPanelSectionProps) {
   const { lang, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<MemberPanelTab>(initialTab);
+  const [focusedExpenseCountry, setFocusedExpenseCountry] = useState<string>(DEFAULT_EXPENSE_COUNTRY);
   const [favRegionFilter, setFavRegionFilter] = useState<BaliRegion | 'ALL'>('ALL');
   const [favQuery, setFavQuery] = useState('');
   const [dayToast, setDayToast] = useState<string | null>(null);
@@ -185,6 +204,22 @@ export function MemberPanelSection({
     () => itineraryDays.reduce((sum, d) => sum + d.stops.length, 0),
     [itineraryDays],
   );
+
+  const totalExpenseSummary = useMemo(() => {
+    let eur = 0;
+    let usd = 0;
+    const countries = new Set<string>();
+    for (const exp of expenses) {
+      eur += exp.amountEur;
+      usd += exp.amountUsd;
+      countries.add(exp.country);
+    }
+    return {
+      eur: Math.round(eur * 100) / 100,
+      usd: Math.round(usd * 100) / 100,
+      countryCount: countries.size,
+    };
+  }, [expenses]);
 
   const explorePct = spots.length > 0 ? Math.round((visitedCount / spots.length) * 100) : 0;
 
@@ -309,6 +344,8 @@ export function MemberPanelSection({
       itineraryDays,
       customSpots,
       savedTranslations,
+      expenses,
+      countryBudgets,
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -504,18 +541,21 @@ export function MemberPanelSection({
 
           <button
             type="button"
-            onClick={() => setActiveTab('overview')}
-            className="text-left rounded-2xl border border-[#1E372D] bg-[#08130F] hover:border-[#325949] p-4 transition-colors cursor-pointer"
+            onClick={() => setActiveTab('expenses')}
+            className="text-left rounded-2xl border border-[#1E372D] bg-[#08130F] hover:border-[#E5A93B]/50 p-4 transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-[#8BA398]">
-              <span>{t.memberPanel.statSavedItems}</span>
-              <Sparkles className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
+              <span>{t.memberPanel.statExpenses}</span>
+              <Calculator className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
             </div>
             <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
-              {savedTranslations.length + customSpots.length}
+              {formatMoney(totalExpenseSummary.eur, 'EUR')}
             </p>
-            <p className="mt-0.5 text-[11px] text-[#8BA398] tabular-nums">
-              {t.memberPanel.statSavedSub(savedTranslations.length, customSpots.length)}
+            <p className="mt-0.5 text-[11px] text-[#6EE7B7] font-mono tabular-nums truncate">
+              {formatMoney(totalExpenseSummary.usd, 'USD')}
+              {totalExpenseSummary.countryCount > 0
+                ? ` · ${t.expenseCalc.countryCountLabel(totalExpenseSummary.countryCount)}`
+                : ''}
             </p>
           </button>
         </div>
@@ -532,7 +572,7 @@ export function MemberPanelSection({
           role="tab"
           aria-selected={activeTab === 'favorites'}
           onClick={() => setActiveTab('favorites')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'favorites'
               ? 'bg-[#173027] text-[#F3F5F2] border-[#E5A93B]/60'
               : 'bg-[#0B1914] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2]'
@@ -551,9 +591,27 @@ export function MemberPanelSection({
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === 'expenses'}
+          onClick={() => setActiveTab('expenses')}
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+            activeTab === 'expenses'
+              ? 'bg-[#173027] text-[#F3F5F2] border-[#E5A93B]/60'
+              : 'bg-[#0B1914] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2]'
+          }`}
+        >
+          <Calculator className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
+          <span>{t.memberPanel.tabExpenses}</span>
+          <span className="font-mono text-[11px] text-[#6EE7B7] tabular-nums">
+            ({expenses.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'overview'}
           onClick={() => setActiveTab('overview')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'overview'
               ? 'bg-[#173027] text-[#F3F5F2] border-[#E5A93B]/60'
               : 'bg-[#0B1914] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2]'
@@ -568,7 +626,7 @@ export function MemberPanelSection({
           role="tab"
           aria-selected={activeTab === 'profile'}
           onClick={() => setActiveTab('profile')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
             activeTab === 'profile'
               ? 'bg-[#173027] text-[#F3F5F2] border-[#E5A93B]/60'
               : 'bg-[#0B1914] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2]'
@@ -820,7 +878,19 @@ export function MemberPanelSection({
         </div>
       )}
 
-      {/* TAB 2: OVERVIEW & RESUME */}
+      {/* TAB 2: TRIP EXPENSE & TOUR CALCULATOR */}
+      {activeTab === 'expenses' && (
+        <TripExpenseCalculator
+          expenses={expenses}
+          countryBudgets={countryBudgets}
+          initialCountry={focusedExpenseCountry}
+          onAddExpense={onAddExpense}
+          onDeleteExpense={onDeleteExpense}
+          onUpdateCountryBudget={onUpdateCountryBudget}
+        />
+      )}
+
+      {/* TAB 3: OVERVIEW & COUNTRY SPENDING CHARTS */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
           <div>
@@ -831,6 +901,15 @@ export function MemberPanelSection({
               {t.memberPanel.overviewResumeSubtitle}
             </p>
           </div>
+
+          {/* Country-by-Country Visual Spending Charts */}
+          <CountrySpendingSummaryGrid
+            expenses={expenses}
+            onSelectCountry={(country) => {
+              setFocusedExpenseCountry(country);
+              setActiveTab('expenses');
+            }}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Active Itinerary Overview */}
@@ -928,7 +1007,7 @@ export function MemberPanelSection({
                         className="rounded-xl border border-[#1A3128] bg-[#08130F] px-3 py-2.5"
                       >
                         <p className="text-xs font-semibold text-[#F3F5F2] truncate">
-                          {tr.result.translatedText}
+                          {tr.result?.translatedText || tr.sourceText}
                         </p>
                         <p className="text-[11px] text-[#7F968B] truncate mt-0.5">
                           {tr.sourceText}

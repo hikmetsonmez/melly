@@ -1,8 +1,10 @@
 import type {
   BaliSpot,
+  CountryBudgetConfig,
   ItineraryDay,
   MemberProfile,
   SavedTranslation,
+  TripExpense,
   VisitedRecord,
 } from '../types/bali';
 
@@ -14,6 +16,8 @@ const KEYS = {
   CUSTOM_SPOTS: 'dewata_custom_spots_v1',
   ITINERARY: 'dewata_itinerary_v1',
   TRANSLATIONS: 'dewata_saved_translations_v1',
+  EXPENSES: 'dewata_trip_expenses_v1',
+  COUNTRY_BUDGETS: 'dewata_country_budgets_v1',
 } as const;
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -162,4 +166,20 @@ export function loadSavedTranslations(): SavedTranslation[] {
 
 export function saveSavedTranslations(items: SavedTranslation[]): void {
   safeWrite(KEYS.TRANSLATIONS, items);
+}
+
+export function loadTripExpenses(): TripExpense[] {
+  return safeRead<TripExpense[]>(KEYS.EXPENSES, []);
+}
+
+export function saveTripExpenses(items: TripExpense[]): void {
+  safeWrite(KEYS.EXPENSES, items);
+}
+
+export function loadCountryBudgets(): Record<string, CountryBudgetConfig> {
+  return safeRead<Record<string, CountryBudgetConfig>>(KEYS.COUNTRY_BUDGETS, {});
+}
+
+export function saveCountryBudgets(map: Record<string, CountryBudgetConfig>): void {
+  safeWrite(KEYS.COUNTRY_BUDGETS, map);
 }

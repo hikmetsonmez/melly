@@ -10,6 +10,7 @@ const SESSION_TTL_SHORT_MS = 24 * 60 * 60 * 1000; // 24 hours
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
+const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 
 const VALID_REGIONS = new Set([
   'Uluwatu',
@@ -23,6 +24,14 @@ const VALID_REGIONS = new Set([
   'West Bali & Tabanan',
 ]);
 
+const VALID_EXPENSE_CATEGORIES = new Set([
+  'food',
+  'transport',
+  'accommodation',
+  'transfer',
+  'tour',
+]);
+
 export interface MemberPublicProfile {
   id: string;
   email: string;
@@ -32,6 +41,27 @@ export interface MemberPublicProfile {
   tripStartDate: string;
   tripEndDate: string;
   createdAt: string;
+}
+
+export interface SanitizedExpenseItem {
+  id: string;
+  country: string;
+  category: 'food' | 'transport' | 'accommodation' | 'transfer' | 'tour';
+  title: string;
+  date: string;
+  inputCurrency: string;
+  inputAmount: number;
+  amountIdr: number;
+  amountEur: number;
+  amountUsd: number;
+  rateIdrPerEur: number;
+  rateIdrPerUsd: number;
+  createdAt: string;
+}
+
+export interface SanitizedCountryBudget {
+  targetEur: number;
+  defaultCurrency: string;
 }
 
 export interface MemberTripPayload {
@@ -44,6 +74,8 @@ export interface MemberTripPayload {
   customSpots: unknown[];
   itineraryDays: unknown[];
   savedTranslations: unknown[];
+  expenses: SanitizedExpenseItem[];
+  countryBudgets: Record<string, SanitizedCountryBudget>;
 }
 
 interface MemberRow {
@@ -68,6 +100,8 @@ interface TripDataRow {
   custom_spots_json: string;
   itinerary_days_json: string;
   saved_translations_json: string;
+  expenses_json?: string;
+  country_budgets_json?: string;
   updated_at: string;
 }
 
@@ -75,7 +109,7 @@ interface SessionMemberRow extends MemberRow {
   session_expires_at: number;
 }
 
-// In-memory rate limiter for auth routes (max 25 attempts per 15 min per IP)
+// In-memory rate limiter for auth routes (max 60 attempts per 15 min per IP)
 const authRateMap = new Map<string, { count: number; resetAt: number }>();
 
 function checkAuthRateLimit(req: Request, res: Response): boolean {
@@ -86,7 +120,7 @@ function checkAuthRateLimit(req: Request, res: Response): boolean {
     authRateMap.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
     return true;
   }
-  if (entry.count >= 25) {
+  if (entry.count >= 60) {
     res.status(429).json({ code: 'TOO_MANY_REQUESTS', error: 'Too many requests.' });
     return false;
   }
@@ -107,7 +141,11 @@ function hashPassword(password: string, saltHex?: string): Promise<{ hash: strin
   });
 }
 
-async function verifyPassword(password: string, saltHex: string, expectedHashHex: string): Promise<boolean> {
+async function verifyPassword(
+  password: string,
+  saltHex: string,
+  expectedHashHex: string,
+): Promise<boolean> {
   const { hash } = await hashPassword(password, saltHex);
   const a = Buffer.from(hash, 'hex');
   const b = Buffer.from(expectedHashHex, 'hex');
@@ -154,14 +192,18 @@ function extractSessionToken(req: Request): string | null {
   return null;
 }
 
-function setSessionCookie(res: Response, token: string, rememberMe: boolean): void {
+function isSecureRequest(req: Request): boolean {
+  const protoHeader = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || protoHeader === 'https';
+}
+
+function setSessionCookie(req: Request, res: Response, token: string, rememberMe: boolean): void {
+  const secure = isSecureRequest(req);
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
-    'Secure',
-    'SameSite=None',
-    'Partitioned',
+    ...(secure ? ['Secure', 'SameSite=None', 'Partitioned'] : ['SameSite=Lax']),
   ];
   if (rememberMe) {
     parts.push(`Max-Age=${Math.floor(SESSION_TTL_REMEMBER_MS / 1000)}`);
@@ -169,11 +211,10 @@ function setSessionCookie(res: Response, token: string, rememberMe: boolean): vo
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function clearSessionCookie(res: Response): void {
-  res.setHeader(
-    'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`,
-  );
+function clearSessionCookie(req: Request, res: Response): void {
+  const secure = isSecureRequest(req);
+  const attrs = secure ? 'HttpOnly; Secure; SameSite=None; Partitioned' : 'HttpOnly; SameSite=Lax';
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE_NAME}=; Path=/; ${attrs}; Max-Age=0`);
 }
 
 function verifyMutationCsrf(req: Request, res: Response, next: NextFunction): void {
@@ -182,17 +223,21 @@ function verifyMutationCsrf(req: Request, res: Response, next: NextFunction): vo
     next();
     return;
   }
-  const origin = req.headers.origin;
   const host = (req.headers['x-forwarded-host'] as string | undefined) || req.headers.host;
-  if (origin && host) {
+  const candidateUrl =
+    (typeof req.headers.origin === 'string' && req.headers.origin) ||
+    (typeof req.headers.referer === 'string' && req.headers.referer) ||
+    '';
+
+  if (candidateUrl && host) {
     try {
-      const originHost = new URL(origin).host;
-      if (originHost === host) {
+      const candidateHost = new URL(candidateUrl).host;
+      if (candidateHost === host) {
         next();
         return;
       }
     } catch {
-      // Invalid origin falls through to 403
+      // Fall through to 403
     }
   }
   res.status(403).json({ code: 'CSRF_CHECK_FAILED', error: 'Invalid request origin.' });
@@ -235,6 +280,92 @@ function sanitizeVisited(
   return out;
 }
 
+function clampMoney(raw: unknown, max = 1_000_000_000_000): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(max, Math.round(num * 100) / 100);
+}
+
+function sanitizeExpenses(raw: unknown): SanitizedExpenseItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SanitizedExpenseItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const item of raw.slice(0, 500)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const rawId = typeof rec.id === 'string' ? rec.id.trim().slice(0, 80) : '';
+    const id = rawId && ID_PATTERN.test(rawId) && !seenIds.has(rawId)
+      ? rawId
+      : `exp_${crypto.randomBytes(6).toString('hex')}`;
+    seenIds.add(id);
+
+    const country =
+      typeof rec.country === 'string' && rec.country.trim().length > 0
+        ? rec.country.trim().slice(0, 64)
+        : 'Endonezya (Bali)';
+
+    const rawCat = typeof rec.category === 'string' ? rec.category : 'food';
+    const category = (VALID_EXPENSE_CATEGORIES.has(rawCat)
+      ? rawCat
+      : 'food') as SanitizedExpenseItem['category'];
+
+    const title = typeof rec.title === 'string' ? rec.title.trim().slice(0, 140) : '';
+    const date =
+      typeof rec.date === 'string' && DATE_PATTERN.test(rec.date)
+        ? rec.date
+        : new Date().toISOString().slice(0, 10);
+
+    const rawCurrency =
+      typeof rec.inputCurrency === 'string' ? rec.inputCurrency.trim().toUpperCase() : 'IDR';
+    const inputCurrency = CURRENCY_PATTERN.test(rawCurrency) ? rawCurrency : 'IDR';
+
+    const inputAmount = clampMoney(rec.inputAmount);
+    const amountIdr = Math.round(clampMoney(rec.amountIdr));
+    const amountEur = clampMoney(rec.amountEur, 10_000_000);
+    const amountUsd = clampMoney(rec.amountUsd, 10_000_000);
+    const rateIdrPerEur = clampMoney(rec.rateIdrPerEur, 1_000_000) || 17500;
+    const rateIdrPerUsd = clampMoney(rec.rateIdrPerUsd, 1_000_000) || 16200;
+    const createdAt =
+      typeof rec.createdAt === 'string' && rec.createdAt.length <= 40
+        ? rec.createdAt
+        : new Date().toISOString();
+
+    out.push({
+      id,
+      country,
+      category,
+      title,
+      date,
+      inputCurrency,
+      inputAmount,
+      amountIdr,
+      amountEur,
+      amountUsd,
+      rateIdrPerEur,
+      rateIdrPerUsd,
+      createdAt,
+    });
+  }
+  return out;
+}
+
+function sanitizeCountryBudgets(raw: unknown): Record<string, SanitizedCountryBudget> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, SanitizedCountryBudget> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>).slice(0, 60)) {
+    const cleanCountry = key.trim().slice(0, 64);
+    if (!cleanCountry || !val || typeof val !== 'object') continue;
+    const rec = val as Record<string, unknown>;
+    const targetEur = clampMoney(rec.targetEur, 1_000_000);
+    const rawCurr =
+      typeof rec.defaultCurrency === 'string' ? rec.defaultCurrency.trim().toUpperCase() : 'IDR';
+    const defaultCurrency = CURRENCY_PATTERN.test(rawCurr) ? rawCurr : 'IDR';
+    out[cleanCountry] = { targetEur, defaultCurrency };
+  }
+  return out;
+}
+
 function sanitizeTripPayload(raw: unknown): MemberTripPayload {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
@@ -246,10 +377,13 @@ function sanitizeTripPayload(raw: unknown): MemberTripPayload {
     savedTranslations: Array.isArray(obj.savedTranslations)
       ? obj.savedTranslations.slice(0, 50)
       : [],
+    expenses: sanitizeExpenses(obj.expenses),
+    countryBudgets: sanitizeCountryBudgets(obj.countryBudgets),
   };
 }
 
-function safeJsonParse<T>(raw: string, fallback: T): T {
+function safeJsonParse<T>(raw: string | undefined, fallback: T): T {
+  if (!raw) return fallback;
   try {
     return JSON.parse(raw) as T;
   } catch {
@@ -279,6 +413,8 @@ function toTripPayload(row: TripDataRow | undefined): MemberTripPayload {
       customSpots: [],
       itineraryDays: [],
       savedTranslations: [],
+      expenses: [],
+      countryBudgets: {},
     };
   }
   return {
@@ -288,6 +424,8 @@ function toTripPayload(row: TripDataRow | undefined): MemberTripPayload {
     customSpots: safeJsonParse<unknown[]>(row.custom_spots_json, []),
     itineraryDays: safeJsonParse<unknown[]>(row.itinerary_days_json, []),
     savedTranslations: safeJsonParse<unknown[]>(row.saved_translations_json, []),
+    expenses: sanitizeExpenses(safeJsonParse<unknown[]>(row.expenses_json, [])),
+    countryBudgets: sanitizeCountryBudgets(safeJsonParse<unknown>(row.country_budgets_json, {})),
   };
 }
 
@@ -301,6 +439,8 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
 
   db.exec(`
     PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA busy_timeout = 5000;
     PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS members (
@@ -337,10 +477,24 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
       custom_spots_json TEXT NOT NULL,
       itinerary_days_json TEXT NOT NULL,
       saved_translations_json TEXT NOT NULL,
+      expenses_json TEXT NOT NULL DEFAULT '[]',
+      country_budgets_json TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT NOT NULL,
       FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
     );
   `);
+
+  // Safe schema upgrade for existing databases created prior to expense tracker columns
+  const cols = db.prepare('PRAGMA table_info(member_trip_data)').all() as Array<{ name?: string }>;
+  const existingColNames = new Set(cols.map((c) => c.name));
+  if (!existingColNames.has('expenses_json')) {
+    db.exec("ALTER TABLE member_trip_data ADD COLUMN expenses_json TEXT NOT NULL DEFAULT '[]';");
+  }
+  if (!existingColNames.has('country_budgets_json')) {
+    db.exec(
+      "ALTER TABLE member_trip_data ADD COLUMN country_budgets_json TEXT NOT NULL DEFAULT '{}';",
+    );
+  }
 
   const stmtFindMemberByEmail = db.prepare('SELECT * FROM members WHERE email = ?');
   const stmtFindMemberById = db.prepare('SELECT * FROM members WHERE id = ?');
@@ -381,8 +535,9 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
   const stmtUpsertTripData = db.prepare(`
     INSERT INTO member_trip_data (
       member_id, favorite_spot_ids_json, saved_spot_ids_json, visited_json,
-      custom_spots_json, itinerary_days_json, saved_translations_json, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      custom_spots_json, itinerary_days_json, saved_translations_json,
+      expenses_json, country_budgets_json, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(member_id) DO UPDATE SET
       favorite_spot_ids_json = excluded.favorite_spot_ids_json,
       saved_spot_ids_json = excluded.saved_spot_ids_json,
@@ -390,6 +545,8 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
       custom_spots_json = excluded.custom_spots_json,
       itinerary_days_json = excluded.itinerary_days_json,
       saved_translations_json = excluded.saved_translations_json,
+      expenses_json = excluded.expenses_json,
+      country_budgets_json = excluded.country_budgets_json,
       updated_at = excluded.updated_at
   `);
 
@@ -403,11 +560,13 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
     return rawToken;
   }
 
-  function resolveAuthenticatedMember(req: Request): { member: MemberRow; tokenHash: string } | null {
+  function resolveAuthenticatedMember(
+    req: Request,
+  ): { member: MemberRow; tokenHash: string } | null {
     const rawToken = extractSessionToken(req);
     if (!rawToken) return null;
     const tokenHash = sha256Hex(rawToken);
-    const row = stmtFindSessionMember.get(tokenHash) as SessionMemberRow | undefined;
+    const row = stmtFindSessionMember.get(tokenHash) as unknown as SessionMemberRow | undefined;
     if (!row) return null;
     if (row.session_expires_at <= Date.now()) {
       stmtDeleteSession.run(tokenHash);
@@ -438,7 +597,7 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
         return;
       }
 
-      const existing = stmtFindMemberByEmail.get(rawEmail) as MemberRow | undefined;
+      const existing = stmtFindMemberByEmail.get(rawEmail) as unknown as MemberRow | undefined;
       if (existing) {
         res.status(409).json({ code: 'EMAIL_IN_USE', error: 'An account with this email already exists.' });
         return;
@@ -492,11 +651,13 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
         JSON.stringify(initialTripData.customSpots),
         JSON.stringify(initialTripData.itineraryDays),
         JSON.stringify(initialTripData.savedTranslations),
+        JSON.stringify(initialTripData.expenses),
+        JSON.stringify(initialTripData.countryBudgets),
         nowIso,
       );
 
       const sessionToken = createSessionForMember(memberId, rememberMe);
-      setSessionCookie(res, sessionToken, rememberMe);
+      setSessionCookie(req, res, sessionToken, rememberMe);
 
       const createdRow = stmtFindMemberById.get(memberId) as unknown as MemberRow | undefined;
       if (!createdRow) {
@@ -530,7 +691,7 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
         return;
       }
 
-      const memberRow = stmtFindMemberByEmail.get(rawEmail) as MemberRow | undefined;
+      const memberRow = stmtFindMemberByEmail.get(rawEmail) as unknown as MemberRow | undefined;
       if (!memberRow) {
         res.status(401).json({ code: 'INVALID_CREDENTIALS', error: 'Invalid email or password.' });
         return;
@@ -547,9 +708,9 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
       }
 
       const sessionToken = createSessionForMember(memberRow.id, rememberMe);
-      setSessionCookie(res, sessionToken, rememberMe);
+      setSessionCookie(req, res, sessionToken, rememberMe);
 
-      const tripRow = stmtGetTripData.get(memberRow.id) as TripDataRow | undefined;
+      const tripRow = stmtGetTripData.get(memberRow.id) as unknown as TripDataRow | undefined;
       res.json({
         member: toPublicProfile(memberRow),
         tripData: toTripPayload(tripRow),
@@ -564,17 +725,22 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
   // GET /api/auth/me — Restore remembered member session & full persisted trip data
   app.get('/api/auth/me', (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
-    const resolved = resolveAuthenticatedMember(req);
-    if (!resolved) {
-      res.json({ member: null, tripData: null });
-      return;
-    }
+    try {
+      const resolved = resolveAuthenticatedMember(req);
+      if (!resolved) {
+        res.json({ member: null, tripData: null });
+        return;
+      }
 
-    const tripRow = stmtGetTripData.get(resolved.member.id) as TripDataRow | undefined;
-    res.json({
-      member: toPublicProfile(resolved.member),
-      tripData: toTripPayload(tripRow),
-    });
+      const tripRow = stmtGetTripData.get(resolved.member.id) as unknown as TripDataRow | undefined;
+      res.json({
+        member: toPublicProfile(resolved.member),
+        tripData: toTripPayload(tripRow),
+      });
+    } catch (err) {
+      console.error('Auth me error:', err);
+      res.json({ member: null, tripData: null });
+    }
   });
 
   // POST /api/auth/logout — Revoke active session and clear cookie
@@ -584,7 +750,7 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
     if (rawToken) {
       stmtDeleteSession.run(sha256Hex(rawToken));
     }
-    clearSessionCookie(res);
+    clearSessionCookie(req, res);
     res.json({ ok: true });
   });
 
@@ -638,46 +804,51 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
       return;
     }
 
-    const body = (req.body || {}) as Record<string, unknown>;
-    const displayName =
-      typeof body.displayName === 'string' && body.displayName.trim().length > 0
-        ? body.displayName.trim().slice(0, 120)
-        : resolved.member.display_name;
-    const travelBio =
-      typeof body.travelBio === 'string' ? body.travelBio.trim().slice(0, 240) : '';
-    const preferredRegion =
-      typeof body.preferredRegion === 'string' && VALID_REGIONS.has(body.preferredRegion)
-        ? body.preferredRegion
-        : '';
-    const tripStartDate =
-      typeof body.tripStartDate === 'string' && DATE_PATTERN.test(body.tripStartDate)
-        ? body.tripStartDate
-        : '';
-    const tripEndDate =
-      typeof body.tripEndDate === 'string' && DATE_PATTERN.test(body.tripEndDate)
-        ? body.tripEndDate
-        : '';
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const displayName =
+        typeof body.displayName === 'string' && body.displayName.trim().length > 0
+          ? body.displayName.trim().slice(0, 120)
+          : resolved.member.display_name;
+      const travelBio =
+        typeof body.travelBio === 'string' ? body.travelBio.trim().slice(0, 240) : '';
+      const preferredRegion =
+        typeof body.preferredRegion === 'string' && VALID_REGIONS.has(body.preferredRegion)
+          ? body.preferredRegion
+          : '';
+      const tripStartDate =
+        typeof body.tripStartDate === 'string' && DATE_PATTERN.test(body.tripStartDate)
+          ? body.tripStartDate
+          : '';
+      const tripEndDate =
+        typeof body.tripEndDate === 'string' && DATE_PATTERN.test(body.tripEndDate)
+          ? body.tripEndDate
+          : '';
 
-    const nowIso = new Date().toISOString();
-    stmtUpdateProfile.run(
-      displayName,
-      travelBio,
-      preferredRegion,
-      tripStartDate,
-      tripEndDate,
-      nowIso,
-      resolved.member.id,
-    );
+      const nowIso = new Date().toISOString();
+      stmtUpdateProfile.run(
+        displayName,
+        travelBio,
+        preferredRegion,
+        tripStartDate,
+        tripEndDate,
+        nowIso,
+        resolved.member.id,
+      );
 
-    const updated = stmtFindMemberById.get(resolved.member.id) as unknown as MemberRow | undefined;
-    if (!updated) {
-      res.status(404).json({ code: 'NOT_FOUND', error: 'Member not found.' });
-      return;
+      const updated = stmtFindMemberById.get(resolved.member.id) as unknown as MemberRow | undefined;
+      if (!updated) {
+        res.status(404).json({ code: 'NOT_FOUND', error: 'Member not found.' });
+        return;
+      }
+      res.json({ member: toPublicProfile(updated) });
+    } catch (err) {
+      console.error('Update profile error:', err);
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'Could not update profile.' });
     }
-    res.json({ member: toPublicProfile(updated) });
   });
 
-  // PUT /api/member/data — Persist authenticated member's favorites, itinerary, visited, custom spots, and phrases
+  // PUT /api/member/data — Persist authenticated member's favorites, itinerary, visited, custom spots, phrases, and expenses
   app.put('/api/member/data', verifyMutationCsrf, (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const resolved = resolveAuthenticatedMember(req);
@@ -686,20 +857,27 @@ export function registerMemberAuthRoutes(app: Express, rootDir: string): void {
       return;
     }
 
-    const sanitized = sanitizeTripPayload(req.body);
-    const nowIso = new Date().toISOString();
+    try {
+      const sanitized = sanitizeTripPayload(req.body);
+      const nowIso = new Date().toISOString();
 
-    stmtUpsertTripData.run(
-      resolved.member.id,
-      JSON.stringify(sanitized.favoriteSpotIds),
-      JSON.stringify(sanitized.savedSpotIds),
-      JSON.stringify(sanitized.visited),
-      JSON.stringify(sanitized.customSpots),
-      JSON.stringify(sanitized.itineraryDays),
-      JSON.stringify(sanitized.savedTranslations),
-      nowIso,
-    );
+      stmtUpsertTripData.run(
+        resolved.member.id,
+        JSON.stringify(sanitized.favoriteSpotIds),
+        JSON.stringify(sanitized.savedSpotIds),
+        JSON.stringify(sanitized.visited),
+        JSON.stringify(sanitized.customSpots),
+        JSON.stringify(sanitized.itineraryDays),
+        JSON.stringify(sanitized.savedTranslations),
+        JSON.stringify(sanitized.expenses),
+        JSON.stringify(sanitized.countryBudgets),
+        nowIso,
+      );
 
-    res.json({ ok: true, updatedAt: nowIso });
+      res.json({ ok: true, updatedAt: nowIso });
+    } catch (err) {
+      console.error('Sync trip data error:', err);
+      res.status(500).json({ code: 'SERVER_ERROR', error: 'Could not save member data.' });
+    }
   });
 }
