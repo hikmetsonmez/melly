@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Briefcase,
   Check,
+  CheckCircle2,
   Clock,
   Compass,
   Copy,
@@ -11,6 +12,7 @@ import {
   FileText,
   Gauge,
   Globe,
+  History,
   Luggage,
   Navigation,
   Plane,
@@ -50,7 +52,8 @@ interface LiveFlightTelemetry {
 }
 
 type FlightPhase = 'completed' | 'in_flight' | 'boarding_soon' | 'upcoming';
-type FilterTab = 'all' | 'upcoming' | FlightSegmentGroup | 'completed';
+type ViewMode = 'upcoming' | 'history';
+type UpcomingFilter = 'all' | FlightSegmentGroup;
 
 const RADAR_BOUNDS = {
   minLng: -4,
@@ -127,12 +130,12 @@ function formatLocalClock(timeZone: string, date: Date): string {
 }
 
 const WORLD_CLOCKS = [
-  { code: 'IST / SAW', city: 'İstanbul', timeZone: 'Europe/Istanbul' },
-  { code: 'DOH', city: 'Doha', timeZone: 'Asia/Qatar' },
-  { code: 'CAN', city: 'Guangzhou', timeZone: 'Asia/Shanghai' },
-  { code: 'CGK / YIA', city: 'Cakarta · Yogya', timeZone: 'Asia/Jakarta' },
-  { code: 'DPS', city: 'Bali', timeZone: 'Asia/Makassar' },
-  { code: 'CGN', city: 'Köln', timeZone: 'Europe/Berlin' },
+  { code: 'IST / SAW', iatas: ['IST', 'SAW'], city: 'İstanbul', timeZone: 'Europe/Istanbul' },
+  { code: 'DOH', iatas: ['DOH'], city: 'Doha', timeZone: 'Asia/Qatar' },
+  { code: 'CAN', iatas: ['CAN'], city: 'Guangzhou', timeZone: 'Asia/Shanghai' },
+  { code: 'CGK / YIA', iatas: ['CGK', 'YIA'], city: 'Cakarta · Yogya', timeZone: 'Asia/Jakarta' },
+  { code: 'DPS', iatas: ['DPS'], city: 'Bali', timeZone: 'Asia/Makassar' },
+  { code: 'CGN', iatas: ['CGN'], city: 'Köln', timeZone: 'Europe/Berlin' },
 ];
 
 export function FlightsTrackerSection() {
@@ -141,7 +144,8 @@ export function FlightsTrackerSection() {
   const isDe = lang === 'de';
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [filterTab, setFilterTab] = useState<FilterTab>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('upcoming');
+  const [upcomingFilter, setUpcomingFilter] = useState<UpcomingFilter>('all');
   const [liveByCallsign, setLiveByCallsign] = useState<Record<string, LiveFlightTelemetry>>({});
   const [loadingRadar, setLoadingRadar] = useState(false);
   const [lastRadarSync, setLastRadarSync] = useState<string | null>(null);
@@ -158,35 +162,36 @@ export function FlightsTrackerSection() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Determine default active flight (in-flight first, else next upcoming, else last)
+  // Determine default active upcoming flight (in-flight first, else next upcoming)
   const initialSelectedId = useMemo(() => {
     const now = Date.now();
     const active = TRIP_FLIGHTS.find((leg) => {
       const { phase } = computeFlightPhase(leg, now);
-      return phase === 'in_flight' || phase === 'boarding_soon' || phase === 'upcoming';
+      return phase !== 'completed';
     });
-    return active?.id || TRIP_FLIGHTS[0].id;
+    return active?.id || TRIP_FLIGHTS[TRIP_FLIGHTS.length - 1].id;
   }, []);
 
   const [selectedFlightId, setSelectedFlightId] = useState<string>(initialSelectedId);
 
-  const selectedFlight = useMemo(
-    () => TRIP_FLIGHTS.find((f) => f.id === selectedFlightId) || TRIP_FLIGHTS[0],
-    [selectedFlightId],
-  );
-
-  // All ICAO callsigns across our 7 flight legs
-  const allIcaoCallsigns = useMemo(() => {
+  // ICAO callsigns for active/upcoming flights (avoid polling already-completed legs unnecessarily)
+  const upcomingIcaoCallsigns = useMemo(() => {
+    const now = Date.now();
     const set = new Set<string>();
-    TRIP_FLIGHTS.forEach((f) => f.icaoCallsigns.forEach((c) => set.add(c)));
+    TRIP_FLIGHTS.forEach((f) => {
+      if (computeFlightPhase(f, now).phase !== 'completed') {
+        f.icaoCallsigns.forEach((c) => set.add(c));
+      }
+    });
     return Array.from(set);
   }, []);
 
   const fetchLiveRadar = useCallback(async () => {
+    if (upcomingIcaoCallsigns.length === 0) return;
     setLoadingRadar(true);
     try {
       const res = await fetch(
-        `/api/flights/live?callsigns=${encodeURIComponent(allIcaoCallsigns.join(','))}`,
+        `/api/flights/live?callsigns=${encodeURIComponent(upcomingIcaoCallsigns.join(','))}`,
         { cache: 'no-store' },
       );
       if (!res.ok) return;
@@ -203,7 +208,7 @@ export function FlightsTrackerSection() {
     } finally {
       setLoadingRadar(false);
     }
-  }, [allIcaoCallsigns]);
+  }, [upcomingIcaoCallsigns]);
 
   useEffect(() => {
     void fetchLiveRadar();
@@ -254,51 +259,89 @@ export function FlightsTrackerSection() {
     });
   }, [nowMs, liveByCallsign]);
 
+  const upcomingEntries = useMemo(
+    () => flightStates.filter((s) => s.phase !== 'completed'),
+    [flightStates],
+  );
+
+  const completedEntries = useMemo(
+    () => flightStates.filter((s) => s.phase === 'completed'),
+    [flightStates],
+  );
+
   const nextUpcomingEntry = useMemo(() => {
     return (
-      flightStates.find((s) => s.phase === 'in_flight') ||
-      flightStates.find((s) => s.phase === 'boarding_soon' || s.phase === 'upcoming') ||
-      flightStates[flightStates.length - 1]
+      upcomingEntries.find((s) => s.phase === 'in_flight') ||
+      upcomingEntries[0] ||
+      null
     );
-  }, [flightStates]);
+  }, [upcomingEntries]);
 
-  const selectedEntry = useMemo(
-    () => flightStates.find((s) => s.leg.id === selectedFlight.id) || flightStates[0],
-    [flightStates, selectedFlight.id],
-  );
+  const selectedEntry = useMemo(() => {
+    const found = upcomingEntries.find((s) => s.leg.id === selectedFlightId);
+    return found || upcomingEntries[0] || flightStates[0];
+  }, [upcomingEntries, selectedFlightId, flightStates]);
+
+  const selectedFlight = selectedEntry.leg;
 
   const liveAirborneCount = useMemo(
-    () => flightStates.filter((s) => s.telemetry?.live).length,
-    [flightStates],
+    () => upcomingEntries.filter((s) => s.telemetry?.live).length,
+    [upcomingEntries],
   );
 
-  const totalTripDistanceKm = useMemo(
-    () => flightStates.reduce((sum, s) => sum + s.distanceKm, 0),
-    [flightStates],
+  const upcomingDistanceKm = useMemo(
+    () => upcomingEntries.reduce((sum, s) => sum + s.distanceKm, 0),
+    [upcomingEntries],
   );
 
-  const totalTripFlightMinutes = useMemo(
-    () => TRIP_FLIGHTS.reduce((sum, f) => sum + f.durationMinutes, 0),
-    [],
+  const upcomingFlightMinutes = useMemo(
+    () => upcomingEntries.reduce((sum, s) => sum + s.leg.durationMinutes, 0),
+    [upcomingEntries],
   );
 
-  const filteredEntries = useMemo(() => {
-    return flightStates.filter((entry) => {
-      if (filterTab === 'all') return true;
-      if (filterTab === 'upcoming') {
-        return entry.phase !== 'completed';
-      }
-      if (filterTab === 'completed') {
-        return entry.phase === 'completed';
-      }
-      return entry.leg.group === filterTab;
+  const completedDistanceKm = useMemo(
+    () => completedEntries.reduce((sum, s) => sum + s.distanceKm, 0),
+    [completedEntries],
+  );
+
+  const completedFlightMinutes = useMemo(
+    () => completedEntries.reduce((sum, s) => sum + s.leg.durationMinutes, 0),
+    [completedEntries],
+  );
+
+  const upcomingPnrs = useMemo(() => {
+    const set = new Set<string>();
+    upcomingEntries.forEach((e) => {
+      e.leg.passengers.forEach((p) => set.add(p.pnr));
     });
-  }, [flightStates, filterTab]);
+    return Array.from(set);
+  }, [upcomingEntries]);
 
-  // Unique airport markers for the radar map
+  const availableUpcomingGroups = useMemo(() => {
+    const order: FlightSegmentGroup[] = ['outbound', 'domestic', 'return'];
+    return order.filter((g) => upcomingEntries.some((e) => e.leg.group === g));
+  }, [upcomingEntries]);
+
+  const filteredUpcomingEntries = useMemo(() => {
+    if (upcomingFilter === 'all') return upcomingEntries;
+    return upcomingEntries.filter((entry) => entry.leg.group === upcomingFilter);
+  }, [upcomingEntries, upcomingFilter]);
+
+  // Active airport clocks for upcoming flights only
+  const upcomingWorldClocks = useMemo(() => {
+    const iatas = new Set<string>();
+    upcomingEntries.forEach((e) => {
+      iatas.add(e.leg.departure.iata);
+      iatas.add(e.leg.arrival.iata);
+    });
+    const matched = WORLD_CLOCKS.filter((wc) => wc.iatas.some((code) => iatas.has(code)));
+    return matched.length > 0 ? matched : WORLD_CLOCKS;
+  }, [upcomingEntries]);
+
+  // Unique airport markers for the radar map (upcoming legs only)
   const radarAirports = useMemo(() => {
     const map = new Map<string, { iata: string; city: string; lat: number; lng: number }>();
-    TRIP_FLIGHTS.forEach((f) => {
+    upcomingEntries.forEach(({ leg: f }) => {
       map.set(f.departure.iata, {
         iata: f.departure.iata,
         city: f.departure.city,
@@ -313,7 +356,7 @@ export function FlightsTrackerSection() {
       });
     });
     return Array.from(map.values());
-  }, []);
+  }, [upcomingEntries]);
 
   const handleCopy = (value: string, key: string) => {
     void navigator.clipboard?.writeText(value);
@@ -321,11 +364,14 @@ export function FlightsTrackerSection() {
     window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
   };
 
-  const nextCountdown = breakdownCountdown(
-    nextUpcomingEntry.phase === 'in_flight'
-      ? nextUpcomingEntry.msToArrival
-      : nextUpcomingEntry.msToDeparture,
-  );
+  const nextCountdown = nextUpcomingEntry
+    ? breakdownCountdown(
+        nextUpcomingEntry.phase === 'in_flight'
+          ? nextUpcomingEntry.msToArrival
+          : nextUpcomingEntry.msToDeparture,
+      )
+    : { totalHours: 0, days: 0, hours: 0, minutes: 0, seconds: 0 };
+
   const selectedCountdown = breakdownCountdown(
     selectedEntry.phase === 'in_flight'
       ? selectedEntry.msToArrival
@@ -422,199 +468,284 @@ export function FlightsTrackerSection() {
 
   return (
     <section className="space-y-7 pb-10">
-      {/* HERO FLIGHT COMMAND DECK */}
-      <header className="relative overflow-hidden rounded-3xl border border-[#1E372D] bg-[#0B1914] p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#38BDF8]/10 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#E5A93B]/10 blur-3xl"
-        />
+      {/* SECTION MODE SWITCHER: GELECEK UÇUŞLAR vs GEÇMİŞ UÇUŞLAR */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#1E372D] bg-[#0B1914] p-2">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('upcoming')}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+              viewMode === 'upcoming'
+                ? 'bg-[#E5A93B] text-[#07110E]'
+                : 'bg-[#08130F] text-[#9BB2A7] border border-[#1A3128] hover:text-[#F3F5F2]'
+            }`}
+          >
+            <PlaneTakeoff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{isTr ? 'Gelecek Uçuşlar' : isDe ? 'Kommende Flüge' : 'Upcoming Flights'}</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md font-mono text-[11px] font-bold tabular-nums ${
+                viewMode === 'upcoming'
+                  ? 'bg-[#07110E]/15 text-[#07110E]'
+                  : 'bg-[#142821] text-[#6EE7B7]'
+              }`}
+            >
+              {upcomingEntries.length}
+            </span>
+          </button>
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5A93B]">
-                <Plane className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {isTr
-                    ? 'CANLI UÇUŞ İZLEME & SEYAHAT BİLETLERİ'
-                    : isDe
-                      ? 'LIVE-FLUGVERFOLGUNG & REISEPLÄNE'
-                      : 'LIVE FLIGHT TRACKER & BOARDING HUB'}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#6EE7B7]">
-                <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-                <span>ADS-B Radar</span>
-              </span>
+          <button
+            type="button"
+            onClick={() => setViewMode('history')}
+            className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+              viewMode === 'history'
+                ? 'bg-[#173027] text-[#F3F5F2] border border-[#E5A93B]/65'
+                : 'bg-[#08130F] text-[#9BB2A7] border border-[#1A3128] hover:text-[#F3F5F2]'
+            }`}
+          >
+            <History className="h-4 w-4 shrink-0 text-[#E5A93B]" aria-hidden="true" />
+            <span>{isTr ? 'Geçmiş Uçuşlar' : isDe ? 'Vergangene Flüge' : 'Past Flights'}</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-[#142821] font-mono text-[11px] font-bold text-[#8BA398] tabular-nums">
+              {completedEntries.length}
+            </span>
+          </button>
+        </div>
+
+        <p className="px-2 text-[11px] text-[#7F968B]">
+          {viewMode === 'upcoming'
+            ? isTr
+              ? 'Yalnızca yaklaşan ve aktif uçuşlar gösterilir; tamamlananlar otomatik olarak Geçmiş Uçuşlar bölümüne aktarılır.'
+              : 'Showing upcoming and active flights only; completed legs move automatically to Past Flights.'
+            : isTr
+              ? 'İnişi tamamlanmış tüm geçmiş uçuş kayıtları ve bilet detayları burada toplanır.'
+              : 'All completed flights and archived ticket details are collected here.'}
+        </p>
+      </div>
+
+      {viewMode === 'upcoming' ? (
+        upcomingEntries.length === 0 ? (
+          <div className="rounded-3xl border border-[#1E372D] bg-[#0B1914] p-8 sm:p-10 text-center space-y-4">
+            <div className="mx-auto h-12 w-12 rounded-2xl bg-[#152B23] border border-[#244236] flex items-center justify-center text-[#6EE7B7]">
+              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
             </div>
-
-            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F3F5F2]">
-              {isTr
-                ? 'İstanbul · Bali · Köln Uçuş Kontrol Merkezi'
-                : isDe
-                  ? 'Istanbul · Bali · Köln Flug-Kontrollzentrum'
-                  : 'Istanbul · Bali · Cologne Flight Command'}
-            </h1>
-            <p className="mt-2 text-xs sm:text-sm text-[#9BB2A7] leading-relaxed">
-              {isTr
-                ? 'Hikmet & Melike için tüm 7 uçuş kodu, gerçek zamanlı kalan saat sayaçları, canlı ADS-B radar taraması, PNR / e-bilet kodları ve bagaj kuralları tek ekranda.'
-                : 'All 7 flight legs for Hikmet & Melike with live hour-by-hour countdowns, ADS-B radar telemetry, PNR & e-ticket codes, and baggage rules.'}
-            </p>
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#F3F5F2]">
+                {isTr ? 'Tüm Planlı Uçuşlarınız Tamamlandı' : 'All Scheduled Flights Completed'}
+              </h2>
+              <p className="mt-1.5 text-sm text-[#8BA398]">
+                {isTr
+                  ? 'Aktif veya yaklaşan uçuş bulunmuyor. Tamamlanan tüm uçuş kayıtlarına Geçmiş Uçuşlar bölümünden ulaşabilirsiniz.'
+                  : 'There are no upcoming flights left. You can review all completed legs in Past Flights.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewMode('history')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E5A93B] hover:bg-[#F2BC57] text-[#07110E] text-xs font-bold transition-colors cursor-pointer"
+            >
+              <History className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {isTr
+                  ? `Geçmiş Uçuşları Aç (${completedEntries.length})`
+                  : `Open Past Flights (${completedEntries.length})`}
+              </span>
+            </button>
           </div>
+        ) : (
+          <>
+            {/* HERO FLIGHT COMMAND DECK (UPCOMING ONLY) */}
+            <header className="relative overflow-hidden rounded-3xl border border-[#1E372D] bg-[#0B1914] p-6 sm:p-8">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-[#38BDF8]/10 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#E5A93B]/10 blur-3xl"
+              />
 
-          {/* LIVE NEXT-FLIGHT COUNTDOWN BOX */}
-          <div className="rounded-2xl border border-[#E5A93B]/45 bg-[#08130F] p-4 sm:p-5 min-w-[290px] shrink-0">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#E5A93B]">
-                {nextUpcomingEntry.phase === 'in_flight'
-                  ? isTr
-                    ? 'ŞU AN HAVADA · İNİŞE KALAN'
-                    : 'IN FLIGHT · ARRIVAL IN'
-                  : isTr
-                    ? 'SIRADAKİ UÇUŞA KALAN SÜRE'
-                    : 'NEXT FLIGHT COUNTDOWN'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedFlightId(nextUpcomingEntry.leg.id)}
-                className="font-mono text-xs font-bold text-[#6EE7B7] hover:underline cursor-pointer"
-              >
-                {nextUpcomingEntry.leg.flightCode} · {nextUpcomingEntry.leg.departure.iata}→
-                {nextUpcomingEntry.leg.arrival.iata}
-              </button>
-            </div>
+              <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5A93B]">
+                      <Plane className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {isTr
+                          ? 'GELECEK UÇUŞLAR · CANLI RADAR & BİLETLER'
+                          : isDe
+                            ? 'KOMMENDE FLÜGE · LIVE-RADAR & TICKETS'
+                            : 'UPCOMING FLIGHTS · LIVE RADAR & TICKETS'}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#6EE7B7]">
+                      <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                      <span>ADS-B Radar</span>
+                    </span>
+                  </div>
 
-            <div className="mt-3 grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
-              {[
-                { val: nextCountdown.days, lbl: isTr ? 'GÜN' : 'DAY' },
-                { val: nextCountdown.hours, lbl: isTr ? 'SAAT' : 'HRS' },
-                { val: nextCountdown.minutes, lbl: isTr ? 'DK' : 'MIN' },
-                { val: nextCountdown.seconds, lbl: isTr ? 'SN' : 'SEC' },
-              ].map((box) => (
-                <div
-                  key={box.lbl}
-                  className="rounded-xl border border-[#1E372D] bg-[#0E201A] py-2 px-1"
-                >
-                  <p className="text-xl font-bold text-[#F3F5F2]">
-                    {String(box.val).padStart(2, '0')}
+                  <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F3F5F2]">
+                    {isTr
+                      ? 'Gelecek Uçuşlar Kontrol Merkezi'
+                      : isDe
+                        ? 'Kommende Flüge Kontrollzentrum'
+                        : 'Upcoming Flights Command Center'}
+                  </h1>
+                  <p className="mt-2 text-xs sm:text-sm text-[#9BB2A7] leading-relaxed">
+                    {isTr
+                      ? `Hikmet & Melike için sıradaki ${upcomingEntries.length} gelecek uçuşun canlı geri sayım saatleri, ADS-B radar takibi, PNR / e-bilet kodları ve bagaj hakları.`
+                      : `Live countdowns, ADS-B radar telemetry, PNR & e-ticket codes, and baggage rules for the next ${upcomingEntries.length} upcoming flights.`}
                   </p>
-                  <p className="text-[9px] font-semibold text-[#7F968B] mt-0.5">{box.lbl}</p>
+                </div>
+
+                {/* LIVE NEXT-FLIGHT COUNTDOWN BOX */}
+                {nextUpcomingEntry && (
+                  <div className="rounded-2xl border border-[#E5A93B]/45 bg-[#08130F] p-4 sm:p-5 min-w-[290px] shrink-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#E5A93B]">
+                        {nextUpcomingEntry.phase === 'in_flight'
+                          ? isTr
+                            ? 'ŞU AN HAVADA · İNİŞE KALAN'
+                            : 'IN FLIGHT · ARRIVAL IN'
+                          : isTr
+                            ? 'SIRADAKİ UÇUŞA KALAN SÜRE'
+                            : 'NEXT FLIGHT COUNTDOWN'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFlightId(nextUpcomingEntry.leg.id)}
+                        className="font-mono text-xs font-bold text-[#6EE7B7] hover:underline cursor-pointer"
+                      >
+                        {nextUpcomingEntry.leg.flightCode} · {nextUpcomingEntry.leg.departure.iata}→
+                        {nextUpcomingEntry.leg.arrival.iata}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-4 gap-2 text-center font-mono tabular-nums">
+                      {[
+                        { val: nextCountdown.days, lbl: isTr ? 'GÜN' : 'DAY' },
+                        { val: nextCountdown.hours, lbl: isTr ? 'SAAT' : 'HRS' },
+                        { val: nextCountdown.minutes, lbl: isTr ? 'DK' : 'MIN' },
+                        { val: nextCountdown.seconds, lbl: isTr ? 'SN' : 'SEC' },
+                      ].map((box) => (
+                        <div
+                          key={box.lbl}
+                          className="rounded-xl border border-[#1E372D] bg-[#0E201A] py-2 px-1"
+                        >
+                          <p className="text-xl font-bold text-[#F3F5F2]">
+                            {String(box.val).padStart(2, '0')}
+                          </p>
+                          <p className="text-[9px] font-semibold text-[#7F968B] mt-0.5">{box.lbl}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between text-[11px] font-mono tabular-nums">
+                      <span className="text-[#E5A93B] font-bold">
+                        ≈ {nextCountdown.totalHours} sa {nextCountdown.minutes} dk{' '}
+                        {isTr ? 'kaldı' : 'left'}
+                      </span>
+                      <span className="text-[#8BA398]">
+                        {nextUpcomingEntry.leg.departureDateDisplay} ·{' '}
+                        {nextUpcomingEntry.leg.departureDisplay}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 4 EXECUTIVE AVIATION KPI CARDS (UPCOMING ONLY) */}
+              <div className="relative mt-6 pt-6 border-t border-[#1A3128] grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                  <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                    <span>{isTr ? 'Gelecek Uçuşlar' : 'Upcoming Flights'}</span>
+                    <PlaneTakeoff className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
+                  </div>
+                  <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
+                    {upcomingEntries.length}
+                    <span className="ml-1.5 text-xs font-normal text-[#6EE7B7]">
+                      {isTr ? 'planlı uçuş' : 'scheduled'}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-[11px] font-mono text-[#7F968B] truncate">
+                    {upcomingEntries.map((e) => e.leg.flightCode).join(' · ')}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                  <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                    <span>{isTr ? 'Kalan Mesafe & Süre' : 'Remaining Distance & Air Time'}</span>
+                    <Compass className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
+                  </div>
+                  <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
+                    {upcomingDistanceKm.toLocaleString('de-DE')} km
+                  </p>
+                  <p className="mt-1 text-[11px] font-mono text-[#8BA398] tabular-nums">
+                    {formatDurationMinutes(upcomingFlightMinutes)} {isTr ? 'havada süre' : 'in-air'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                  <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                    <span>{isTr ? 'Canlı ADS-B Radar' : 'Live ADS-B Radar'}</span>
+                    <button
+                      type="button"
+                      onClick={() => void fetchLiveRadar()}
+                      disabled={loadingRadar}
+                      title={isTr ? 'Canlı radarı yenile' : 'Refresh live radar'}
+                      className="text-[#6EE7B7] hover:text-[#E5A93B] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 ${loadingRadar ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                  <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
+                    {liveAirborneCount}
+                    <span className="ml-1.5 text-xs font-normal text-[#8BA398]">
+                      {isTr ? 'uçuş şu an havada' : 'airborne right now'}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#6EE7B7] font-mono tabular-nums">
+                    {lastRadarSync
+                      ? `${isTr ? 'Son tarama' : 'Last scan'}: ${formatLocalClock('Europe/Istanbul', new Date(lastRadarSync))}`
+                      : isTr
+                        ? 'Taranıyor...'
+                        : 'Scanning...'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                  <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                    <span>{isTr ? 'Aktif PNR Kodları' : 'Active PNRs'}</span>
+                    <Users className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />
+                  </div>
+                  <p className="mt-2 font-display text-base font-bold text-[#F3F5F2] truncate">
+                    Hikmet & Melike
+                  </p>
+                  <p className="mt-1.5 text-[11px] font-mono text-[#E5A93B] truncate">
+                    {upcomingPnrs.join(' · ')}
+                  </p>
+                </div>
+              </div>
+            </header>
+
+            {/* LIVE WORLD AIRPORT CLOCKS STRIP (UPCOMING AIRPORTS) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {upcomingWorldClocks.map((wc) => (
+                <div
+                  key={wc.code}
+                  className="rounded-2xl border border-[#1E372D] bg-[#0B1914] px-3.5 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] font-bold text-[#E5A93B]">{wc.code}</p>
+                    <p className="text-[11px] text-[#8BA398] truncate">{wc.city}</p>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-[#F3F5F2] tabular-nums shrink-0">
+                    {formatLocalClock(wc.timeZone, nowDate)}
+                  </span>
                 </div>
               ))}
             </div>
-
-            <div className="mt-3 flex items-center justify-between text-[11px] font-mono tabular-nums">
-              <span className="text-[#E5A93B] font-bold">
-                ≈ {nextCountdown.totalHours} sa {nextCountdown.minutes} dk{' '}
-                {isTr ? 'kaldı' : 'left'}
-              </span>
-              <span className="text-[#8BA398]">
-                {nextUpcomingEntry.leg.departureDateDisplay} ·{' '}
-                {nextUpcomingEntry.leg.departureDisplay}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 4 EXECUTIVE AVIATION KPI CARDS */}
-        <div className="relative mt-6 pt-6 border-t border-[#1A3128] grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
-            <div className="flex items-center justify-between text-xs text-[#8BA398]">
-              <span>{isTr ? 'Toplam Uçuş Kodu' : 'Total Flights'}</span>
-              <PlaneTakeoff className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
-            </div>
-            <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
-              {TRIP_FLIGHTS.length}
-              <span className="ml-1.5 text-xs font-normal text-[#6EE7B7]">
-                ({flightStates.filter((f) => f.phase !== 'completed').length}{' '}
-                {isTr ? 'yaklaşan' : 'upcoming'})
-              </span>
-            </p>
-            <p className="mt-1 text-[11px] font-mono text-[#7F968B] truncate">
-              CZ8066 · CZ3037 · GA254 · JT035 · QR957 · QR239 · PC1015
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
-            <div className="flex items-center justify-between text-xs text-[#8BA398]">
-              <span>{isTr ? 'Toplam Mesafe & Uçuş' : 'Total Distance & Air Time'}</span>
-              <Compass className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
-            </div>
-            <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
-              {totalTripDistanceKm.toLocaleString('de-DE')} km
-            </p>
-            <p className="mt-1 text-[11px] font-mono text-[#8BA398] tabular-nums">
-              {formatDurationMinutes(totalTripFlightMinutes)} {isTr ? 'havada süre' : 'in-air'}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
-            <div className="flex items-center justify-between text-xs text-[#8BA398]">
-              <span>{isTr ? 'Canlı ADS-B Radar' : 'Live ADS-B Radar'}</span>
-              <button
-                type="button"
-                onClick={() => void fetchLiveRadar()}
-                disabled={loadingRadar}
-                title={isTr ? 'Canlı radarı yenile' : 'Refresh live radar'}
-                className="text-[#6EE7B7] hover:text-[#E5A93B] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${loadingRadar ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-            <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
-              {liveAirborneCount}
-              <span className="ml-1.5 text-xs font-normal text-[#8BA398]">
-                {isTr ? 'uçuş kodu şu an havada' : 'airborne right now'}
-              </span>
-            </p>
-            <p className="mt-1 text-[11px] text-[#6EE7B7] font-mono tabular-nums">
-              {lastRadarSync
-                ? `${isTr ? 'Son tarama' : 'Last scan'}: ${formatLocalClock('Europe/Istanbul', new Date(lastRadarSync))}`
-                : isTr
-                  ? 'Taranıyor...'
-                  : 'Scanning...'}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
-            <div className="flex items-center justify-between text-xs text-[#8BA398]">
-              <span>{isTr ? 'Yolcular & PNR' : 'Passengers & PNRs'}</span>
-              <Users className="h-4 w-4 text-[#A78BFA]" aria-hidden="true" />
-            </div>
-            <p className="mt-2 font-display text-base font-bold text-[#F3F5F2] truncate">
-              Hikmet & Melike
-            </p>
-            <p className="mt-1.5 text-[11px] font-mono text-[#E5A93B] truncate">
-              NVTBTM · 59U5T7 · DSIAWO · 57NAX5 · 2MYNDN
-            </p>
-          </div>
-        </div>
-      </header>
-
-      {/* LIVE WORLD AIRPORT CLOCKS STRIP */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        {WORLD_CLOCKS.map((wc) => (
-          <div
-            key={wc.code}
-            className="rounded-2xl border border-[#1E372D] bg-[#0B1914] px-3.5 py-2.5 flex items-center justify-between gap-2"
-          >
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] font-bold text-[#E5A93B]">{wc.code}</p>
-              <p className="text-[11px] text-[#8BA398] truncate">{wc.city}</p>
-            </div>
-            <span className="font-mono text-xs font-bold text-[#F3F5F2] tabular-nums shrink-0">
-              {formatLocalClock(wc.timeZone, nowDate)}
-            </span>
-          </div>
-        ))}
-      </div>
 
       {/* LIVE RADAR MAP + ACTIVE FLIGHT TELEMETRY INSPECTOR */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -668,9 +799,9 @@ export function FlightsTrackerSection() {
             </div>
           </div>
 
-          {/* Flight Selector Pill Strip Above Map */}
+          {/* Flight Selector Pill Strip Above Map (Upcoming Only) */}
           <div className="px-4 py-2.5 border-b border-[#152921] bg-[#08130F] flex items-center gap-1.5 overflow-x-auto">
-            {flightStates.map((entry) => {
+            {upcomingEntries.map((entry) => {
               const active = entry.leg.id === selectedFlight.id;
               const isLive = Boolean(entry.telemetry?.live);
               return (
@@ -785,8 +916,8 @@ export function FlightsTrackerSection() {
                 <path d="M 800 280 L 860 272 L 872 325 L 820 335 L 795 312 Z" />
               </g>
 
-              {/* All 7 Trip Route Great-Circle Arcs (dimmed background context) */}
-              {TRIP_FLIGHTS.map((leg) => {
+              {/* Upcoming Trip Route Great-Circle Arcs (dimmed background context) */}
+              {upcomingEntries.map(({ leg }) => {
                 if (leg.id === selectedFlight.id) return null;
                 const pts = buildGreatCirclePoints(
                   leg.departure.lat,
@@ -1200,45 +1331,44 @@ export function FlightsTrackerSection() {
         </aside>
       </div>
 
-      {/* ALL 7 FLIGHTS — DETAILED TIMELINE & GENERAL INFORMATION CARDS */}
+      {/* UPCOMING FLIGHTS — DETAILED TIMELINE & GENERAL INFORMATION CARDS */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F3F5F2]">
               {isTr
-                ? 'Tüm Uçuş Kodları & Genel Bilet Bilgileri'
+                ? 'Gelecek Uçuş Kodları & Genel Bilet Bilgileri'
                 : isDe
-                  ? 'Alle Flugnummern & Ticketdetails'
-                  : 'All Flight Codes & General Ticket Details'}
+                  ? 'Kommende Flugnummern & Ticketdetails'
+                  : 'Upcoming Flight Codes & Ticket Details'}
             </h2>
             <p className="mt-0.5 text-xs sm:text-sm text-[#8BA398]">
               {isTr
-                ? 'Her uçuşun kalan saati, PNR & e-bilet numaraları, bagaj hakları, aktarma süreleri ve check-in notları.'
-                : 'Countdown hours, PNR & e-ticket codes, baggage rules, layovers, and check-in tips for every leg.'}
+                ? 'Sadece önünüzdeki uçuşların kalan saatleri, PNR & e-bilet kodları, bagaj hakları ve aktarma uyarıları.'
+                : 'Countdown hours, PNR & e-ticket codes, baggage rules, and transfer alerts for your upcoming flights.'}
             </p>
           </div>
 
-          {/* Filter Chips */}
+          {/* Upcoming Filter Chips Only */}
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { id: 'all', label: `${isTr ? 'Tümü' : 'All'} (${TRIP_FLIGHTS.length})` },
                 {
-                  id: 'upcoming',
-                  label: `${isTr ? 'Yaklaşan' : 'Upcoming'} (${flightStates.filter((f) => f.phase !== 'completed').length})`,
+                  id: 'all',
+                  label: `${isTr ? 'Tümü' : 'All'} (${upcomingEntries.length})`,
                 },
-                { id: 'outbound', label: groupLabel('outbound') },
-                { id: 'domestic', label: groupLabel('domestic') },
-                { id: 'return', label: groupLabel('return') },
-                { id: 'completed', label: isTr ? 'Tamamlandı' : 'Completed' },
-              ] as Array<{ id: FilterTab; label: string }>
+                ...availableUpcomingGroups.map((group) => ({
+                  id: group,
+                  label: `${groupLabel(group)} (${upcomingEntries.filter((e) => e.leg.group === group).length})`,
+                })),
+              ] as Array<{ id: UpcomingFilter; label: string }>
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setFilterTab(tab.id)}
+                onClick={() => setUpcomingFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                  filterTab === tab.id
+                  upcomingFilter === tab.id
                     ? 'bg-[#173027] text-[#E5A93B] border-[#E5A93B]/65'
                     : 'bg-[#0B1914] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2]'
                 }`}
@@ -1250,7 +1380,7 @@ export function FlightsTrackerSection() {
         </div>
 
         <div className="space-y-4">
-          {filteredEntries.map((entry) => {
+          {filteredUpcomingEntries.map((entry) => {
             const { leg, phase, msToDeparture, msToArrival, distanceKm, telemetry } = entry;
             const isSelected = leg.id === selectedFlight.id;
             const isLive = Boolean(telemetry?.live);
@@ -1550,6 +1680,283 @@ export function FlightsTrackerSection() {
           })}
         </div>
       </div>
+          </>
+        )
+      ) : (
+        /* DEDICATED PAST / COMPLETED FLIGHTS ARCHIVE SECTION */
+        <div className="space-y-6">
+          <header className="rounded-3xl border border-[#1E372D] bg-[#0B1914] p-6 sm:p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8BA398]">
+                  <History className="h-3.5 w-3.5 text-[#E5A93B]" aria-hidden="true" />
+                  <span>
+                    {isTr
+                      ? 'TAMAMLANAN UÇUŞLAR ARŞİVİ'
+                      : isDe
+                        ? 'ABGESCHLOSSENE FLÜGE ARCHIV'
+                        : 'COMPLETED FLIGHTS ARCHIVE'}
+                  </span>
+                </div>
+                <h1 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F3F5F2]">
+                  {isTr ? 'Geçmiş Uçuşlar' : isDe ? 'Vergangene Flüge' : 'Past Flights'}
+                </h1>
+                <p className="mt-1.5 text-xs sm:text-sm text-[#9BB2A7] max-w-2xl leading-relaxed">
+                  {isTr
+                    ? 'İnişi tamamlanmış tüm uçuşlarınız, PNR/e-bilet kodları, bagaj ve aktarma kayıtlarıyla birlikte burada saklanır.'
+                    : 'All landed flights are archived here with their PNR/e-ticket numbers, baggage rules, and layover notes.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('upcoming')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#E5A93B] hover:bg-[#F2BC57] text-[#07110E] text-xs font-bold transition-colors shrink-0 cursor-pointer"
+              >
+                <PlaneTakeoff className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {isTr
+                    ? `Gelecek Uçuşlara Dön (${upcomingEntries.length})`
+                    : `Back to Upcoming (${upcomingEntries.length})`}
+                </span>
+              </button>
+            </div>
+
+            <div className="pt-5 border-t border-[#1A3128] grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                  <span>{isTr ? 'Tamamlanan Uçuş' : 'Completed Legs'}</span>
+                  <CheckCircle2 className="h-4 w-4 text-[#6EE7B7]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
+                  {completedEntries.length}
+                </p>
+                <p className="mt-1 text-[11px] font-mono text-[#7F968B] truncate">
+                  {completedEntries.length > 0
+                    ? completedEntries.map((e) => e.leg.flightCode).join(' · ')
+                    : '—'}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                  <span>{isTr ? 'Tamamlanan Mesafe' : 'Distance Flown'}</span>
+                  <Compass className="h-4 w-4 text-[#38BDF8]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
+                  {completedDistanceKm.toLocaleString('de-DE')} km
+                </p>
+                <p className="mt-1 text-[11px] text-[#7F968B]">
+                  {isTr ? 'Geride bırakılan rota toplamı' : 'Completed route distance'}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#1E372D] bg-[#08130F] p-4">
+                <div className="flex items-center justify-between text-xs text-[#8BA398]">
+                  <span>{isTr ? 'Geçmiş Uçuş Süresi' : 'Completed Air Time'}</span>
+                  <Clock className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-mono text-2xl font-bold text-[#F3F5F2] tabular-nums">
+                  {formatDurationMinutes(completedFlightMinutes)}
+                </p>
+                <p className="mt-1 text-[11px] text-[#7F968B]">
+                  {isTr ? 'Tamamlanan toplam uçuş süresi' : 'Total archived flight time'}
+                </p>
+              </div>
+            </div>
+          </header>
+
+          {completedEntries.length === 0 ? (
+            <div className="rounded-3xl border border-[#1E372D] bg-[#0B1914] p-8 text-center">
+              <p className="text-sm text-[#8BA398]">
+                {isTr
+                  ? 'Henüz tamamlanmış geçmiş uçuş bulunmuyor.'
+                  : 'No completed flights yet.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {completedEntries.map(({ leg, distanceKm }) => (
+                <div key={`past-${leg.id}`} className="space-y-2.5">
+                  <article className="rounded-3xl border border-[#1A3128] bg-[#0A1713] overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-[#162B22] bg-[#0C1B16] flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="h-7 w-7 rounded-lg bg-[#142821] border border-[#223F33] font-mono text-xs font-bold text-[#8BA398] flex items-center justify-center">
+                          0{leg.sequence}
+                        </span>
+                        <span className="font-mono text-base font-bold text-[#F3F5F2]">
+                          {leg.flightCode}
+                        </span>
+                        <span className="text-xs font-semibold text-[#C8D6CF]">{leg.airline}</span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#08130F] border border-[#1E372D] text-[10px] font-semibold text-[#8BA398]">
+                          {groupLabel(leg.group)}
+                        </span>
+                        <span className="font-mono text-[11px] text-[#7F968B]">
+                          {leg.departureDateDisplay}
+                        </span>
+                      </div>
+
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#26473B] bg-[#13261F] text-[11px] font-mono font-bold text-[#6EE7B7]">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{isTr ? 'TAMAMLANDI · İNDİ' : 'COMPLETED · LANDED'}</span>
+                      </span>
+                    </div>
+
+                    <div className="p-5 sm:p-6 space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                        <div className="md:col-span-4">
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-mono text-3xl font-bold text-[#E5ECE8]">
+                              {leg.departure.iata}
+                            </span>
+                            <span className="font-mono text-xl font-bold text-[#8BA398] tabular-nums">
+                              {leg.departureDisplay}
+                            </span>
+                          </div>
+                          <p className="text-xs font-semibold text-[#C8D6CF] mt-0.5">
+                            {leg.departure.name}
+                          </p>
+                          <p className="text-[11px] text-[#7F968B]">
+                            {leg.departure.city}
+                            {leg.departure.terminal ? ` · ${leg.departure.terminal}` : ''} ·{' '}
+                            {leg.departure.tzLabel}
+                          </p>
+                        </div>
+
+                        <div className="md:col-span-4 flex flex-col items-center justify-center">
+                          <span className="font-mono text-xs font-bold text-[#8BA398] tabular-nums">
+                            {formatDurationMinutes(leg.durationMinutes)}
+                          </span>
+                          <div className="my-2 w-full flex items-center gap-2">
+                            <PlaneTakeoff className="h-3.5 w-3.5 text-[#668075] shrink-0" />
+                            <div className="flex-1 h-[2px] bg-[#244236] rounded-full" />
+                            <PlaneLanding className="h-3.5 w-3.5 text-[#6EE7B7] shrink-0" />
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] font-mono text-[#7F968B] tabular-nums">
+                            <span>{distanceKm.toLocaleString('de-DE')} km</span>
+                            <span>·</span>
+                            <span>{leg.aircraftTypical}</span>
+                          </div>
+                        </div>
+
+                        <div className="md:col-span-4 md:text-right">
+                          <div className="flex md:justify-end items-baseline gap-2">
+                            <span className="font-mono text-xl font-bold text-[#8BA398] tabular-nums">
+                              {leg.arrivalDisplay}
+                            </span>
+                            <span className="font-mono text-3xl font-bold text-[#E5ECE8]">
+                              {leg.arrival.iata}
+                            </span>
+                          </div>
+                          <p className="text-xs font-semibold text-[#C8D6CF] mt-0.5">
+                            {leg.arrival.name}
+                          </p>
+                          <p className="text-[11px] text-[#7F968B]">
+                            {leg.arrival.city}
+                            {leg.arrival.terminal ? ` · ${leg.arrival.terminal}` : ''} ·{' '}
+                            {leg.arrival.tzLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-[#162B22] grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                        <div className="rounded-2xl border border-[#1A3128] bg-[#08130F] p-3.5 space-y-2">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8BA398]">
+                            {isTr ? 'Yolcular, PNR & E-Bilet' : 'Passengers & Tickets'}
+                          </p>
+                          <div className="space-y-2">
+                            {leg.passengers.map((p) => (
+                              <div
+                                key={`past-${leg.id}-${p.name}`}
+                                className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#14261E] last:border-0 last:pb-0"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-[#F3F5F2] truncate">{p.name}</p>
+                                  <p className="font-mono text-[10px] text-[#7F968B] tabular-nums">
+                                    {p.eTicketNo ? `E-Bilet: ${p.eTicketNo}` : p.cabinClass}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(p.pnr, `past-${leg.id}-${p.name}`)}
+                                  title="PNR Kopyala"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0E201A] border border-[#223F33] font-mono text-[11px] font-bold text-[#E5A93B] hover:border-[#E5A93B] transition-colors cursor-pointer shrink-0"
+                                >
+                                  <span>{p.pnr}</span>
+                                  {copiedKey === `past-${leg.id}-${p.name}` ? (
+                                    <Check className="h-3 w-3 text-[#6EE7B7]" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="rounded-2xl border border-[#1A3128] bg-[#08130F] p-3.5 space-y-2">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8BA398]">
+                            {isTr ? 'Bagaj Kaydı' : 'Baggage Record'}
+                          </p>
+                          <ul className="space-y-1.5 text-[11px] text-[#C8D6CF]">
+                            <li>
+                              <strong className="text-[#F3F5F2]">Uçak Altı:</strong>{' '}
+                              {leg.baggage.checked}
+                            </li>
+                            <li>
+                              <strong className="text-[#F3F5F2]">Kabin:</strong> {leg.baggage.carryOn}
+                            </li>
+                            <li className="text-[#8BA398]">{leg.baggage.personalItem}</li>
+                          </ul>
+                        </div>
+
+                        <div className="rounded-2xl border border-[#1A3128] bg-[#08130F] p-3.5 flex flex-col justify-between gap-2.5">
+                          <div className="space-y-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8BA398]">
+                              {isTr ? 'Uçuş Özeti & Kayıt' : 'Flight Summary'}
+                            </p>
+                            {leg.priceSummary && (
+                              <p className="text-[11px] font-mono text-[#C8D6CF]">
+                                {leg.priceSummary}
+                              </p>
+                            )}
+                            {leg.layoverAfter && (
+                              <p className="text-[11px] text-[#8BA398]">
+                                Aktarma: {leg.layoverAfter.city} ({leg.layoverAfter.durationLabel})
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <a
+                              href={getFlightRadar24Url(leg.flightCode)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#142821] hover:bg-[#1C382E] border border-[#244438] text-[11px] font-semibold text-[#E5A93B] transition-colors"
+                            >
+                              <span>FR24</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <a
+                              href={getFlightAwareUrl(leg.icaoCallsigns[0])}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#142821] hover:bg-[#1C382E] border border-[#244438] text-[11px] font-semibold text-[#6EE7B7] transition-colors"
+                            >
+                              <span>FlightAware</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
