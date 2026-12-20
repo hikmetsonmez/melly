@@ -92,6 +92,7 @@ interface MemberPanelSectionProps {
   onAddExpense: (expense: TripExpense) => void;
   onDeleteExpense: (id: string) => void;
   onUpdateCountryBudget: (country: string, config: CountryBudgetConfig) => void;
+  onOpenCalculator: (country?: string) => void;
   onOpenSpotDetail: (spotId: string) => void;
   onNavigate: (section: NavSection) => void;
 }
@@ -118,6 +119,7 @@ export function MemberPanelSection({
   onAddExpense,
   onDeleteExpense,
   onUpdateCountryBudget,
+  onOpenCalculator,
   onOpenSpotDetail,
   onNavigate,
 }: MemberPanelSectionProps) {
@@ -428,11 +430,12 @@ export function MemberPanelSection({
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveTab('expenses')}
+                onClick={() => onOpenCalculator()}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E5A93B] hover:bg-[#F2BC57] text-[#07110E] text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Calculator className="h-4 w-4" aria-hidden="true" />
                 <span>{t.memberPanel.tabExpenses}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -549,7 +552,7 @@ export function MemberPanelSection({
 
           <button
             type="button"
-            onClick={() => setActiveTab('expenses')}
+            onClick={() => onOpenCalculator()}
             className="text-left rounded-2xl border border-[#1E372D] bg-[#08130F] hover:border-[#E5A93B]/50 p-4 transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-[#8BA398]">
@@ -598,20 +601,15 @@ export function MemberPanelSection({
 
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === 'expenses'}
-          onClick={() => setActiveTab('expenses')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'expenses'
-              ? 'bg-[#173027] text-[#F3F5F2] border-[#E5A93B]/60'
-              : 'bg-[#0B1914] text-[#8BA398] border-[#1E372D] hover:text-[#F3F5F2]'
-          }`}
+          onClick={() => onOpenCalculator()}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer whitespace-nowrap bg-[#0B1914] text-[#F3F5F2] border-[#E5A93B]/45 hover:bg-[#173027] hover:border-[#E5A93B]"
         >
           <Calculator className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
           <span>{t.memberPanel.tabExpenses}</span>
           <span className="font-mono text-[11px] text-[#6EE7B7] tabular-nums">
             ({expenses.length})
           </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-[#E5A93B]" aria-hidden="true" />
         </button>
 
         <button
@@ -914,8 +912,7 @@ export function MemberPanelSection({
           <CountrySpendingSummaryGrid
             expenses={expenses}
             onSelectCountry={(country) => {
-              setFocusedExpenseCountry(country);
-              setActiveTab('expenses');
+              onOpenCalculator(country);
             }}
           />
 

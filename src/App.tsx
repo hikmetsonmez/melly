@@ -5,6 +5,7 @@ import { localizeSpot } from './data/localizedData';
 import { BaliAiChatDrawer } from './components/BaliAiChatDrawer';
 import { BrandIcon } from './components/BrandIcon';
 import { EmergencySection } from './components/EmergencySection';
+import { ExpenseCalculatorSection } from './components/ExpenseCalculatorSection';
 import { ExploreSection } from './components/ExploreSection';
 import { ItineraryPlanner } from './components/ItineraryPlanner';
 import { LanguageFlagStrip } from './components/LanguageFlagStrip';
@@ -74,6 +75,7 @@ export default function App() {
   const { lang, setLang, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<NavSection>('explore');
   const [memberPanelTab, setMemberPanelTab] = useState<MemberPanelTab>('favorites');
+  const [calculatorCountry, setCalculatorCountry] = useState<string | undefined>(undefined);
   const [mobileTripOpen, setMobileTripOpen] = useState(false);
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(() => {
     const hash = window.location.hash;
@@ -124,6 +126,7 @@ export default function App() {
     { id: 'explore', label: t.nav.explore },
     { id: 'translator', label: t.nav.translator },
     { id: 'itinerary', label: t.nav.itinerary },
+    { id: 'calculator', label: t.memberPanel.tabExpenses },
     { id: 'visited', label: t.nav.visited },
     { id: 'member', label: t.nav.memberPanel },
     { id: 'emergency', label: t.nav.emergency },
@@ -334,6 +337,11 @@ export default function App() {
     handleNavigate('member');
   };
 
+  const openCalculatorPanel = (country?: string) => {
+    setCalculatorCountry(country);
+    handleNavigate('calculator');
+  };
+
   const handleAuthenticated = (authMember: AuthMember, tripData: MemberTripData) => {
     applyServerSnapshot(authMember, tripData);
     openMemberPanel('favorites');
@@ -486,6 +494,10 @@ export default function App() {
     setExpenses((prev) => [expense, ...prev]);
   };
 
+  const handleUpdateExpense = (updated: TripExpense) => {
+    setExpenses((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
   const handleDeleteExpense = (id: string) => {
     setExpenses((prev) => prev.filter((item) => item.id !== id));
   };
@@ -590,12 +602,10 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => openMemberPanel('expenses')}
-              aria-current={
-                activeSection === 'member' && memberPanelTab === 'expenses' ? 'page' : undefined
-              }
+              onClick={() => openCalculatorPanel()}
+              aria-current={activeSection === 'calculator' ? 'page' : undefined}
               className={`py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-                activeSection === 'member' && memberPanelTab === 'expenses'
+                activeSection === 'calculator'
                   ? 'text-[#F3F5F2] border-[#E5A93B]'
                   : 'text-[#8BA398] border-transparent hover:text-[#F3F5F2] hover:border-[#2A493D]'
               }`}
@@ -690,12 +700,10 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => openMemberPanel('expenses')}
-            aria-current={
-              activeSection === 'member' && memberPanelTab === 'expenses' ? 'page' : undefined
-            }
+            onClick={() => openCalculatorPanel()}
+            aria-current={activeSection === 'calculator' ? 'page' : undefined}
             className={`text-xs font-semibold whitespace-nowrap shrink-0 h-full border-b-2 transition-colors cursor-pointer ${
-              activeSection === 'member' && memberPanelTab === 'expenses'
+              activeSection === 'calculator'
                 ? 'text-[#E5A93B] border-[#E5A93B]'
                 : 'text-[#8BA398] border-transparent'
             }`}
@@ -706,11 +714,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => openMemberPanel('favorites')}
-            aria-current={
-              activeSection === 'member' && memberPanelTab !== 'expenses' ? 'page' : undefined
-            }
+            aria-current={activeSection === 'member' ? 'page' : undefined}
             className={`text-xs font-semibold whitespace-nowrap shrink-0 h-full border-b-2 transition-colors cursor-pointer ${
-              activeSection === 'member' && memberPanelTab !== 'expenses'
+              activeSection === 'member'
                 ? 'text-[#E5A93B] border-[#E5A93B]'
                 : 'text-[#8BA398] border-transparent'
             }`}
@@ -839,6 +845,21 @@ export default function App() {
               />
             )}
 
+            {activeSection === 'calculator' && (
+              <ExpenseCalculatorSection
+                user={member}
+                expenses={expenses}
+                countryBudgets={countryBudgets}
+                initialCountry={calculatorCountry}
+                onAddExpense={handleAddExpense}
+                onUpdateExpense={handleUpdateExpense}
+                onDeleteExpense={handleDeleteExpense}
+                onUpdateCountryBudget={handleUpdateCountryBudget}
+                onOpenAuthModal={openAuthModal}
+                onNavigate={handleNavigate}
+              />
+            )}
+
             {activeSection === 'member' && (
               <MemberPanelSection
                 user={member}
@@ -862,6 +883,7 @@ export default function App() {
                 onAddExpense={handleAddExpense}
                 onDeleteExpense={handleDeleteExpense}
                 onUpdateCountryBudget={handleUpdateCountryBudget}
+                onOpenCalculator={openCalculatorPanel}
                 onOpenSpotDetail={handleOpenSpotDetail}
                 onNavigate={handleNavigate}
               />
