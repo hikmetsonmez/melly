@@ -1580,6 +1580,155 @@ async function startServer() {
     }
   });
 
+  // -------------------------------------------------------------------------
+  // GET /api/flights/live — Live ADS-B aircraft lookup by ICAO callsign(s)
+  // -------------------------------------------------------------------------
+  interface LiveFlightTelemetry {
+    callsign: string;
+    live: boolean;
+    source: 'adsb.lol' | 'unavailable';
+    registration?: string;
+    aircraftType?: string;
+    icao24?: string;
+    lat?: number;
+    lng?: number;
+    altitudeFt?: number;
+    speedKmh?: number;
+    headingDeg?: number;
+    squawk?: string;
+    checkedAt: string;
+  }
+
+  const liveFlightCache = new Map<string, { data: LiveFlightTelemetry; expiresAt: number }>();
+  const LIVE_FLIGHT_CACHE_MS = 45_000;
+
+  async function lookupSingleCallsign(rawCallsign: string): Promise<LiveFlightTelemetry> {
+    const callsign = rawCallsign.trim().toUpperCase();
+    const cached = liveFlightCache.get(callsign);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+
+    const checkedAt = new Date().toISOString();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+
+    try {
+      const upstream = await fetch(
+        `https://api.adsb.lol/v2/callsign/${encodeURIComponent(callsign)}`,
+        {
+          signal: controller.signal,
+          headers: { Accept: 'application/json', 'User-Agent': 'ForMellyFlightRadar/1.0' },
+        },
+      );
+      if (!upstream.ok) {
+        const miss: LiveFlightTelemetry = {
+          callsign,
+          live: false,
+          source: 'unavailable',
+          checkedAt,
+        };
+        liveFlightCache.set(callsign, { data: miss, expiresAt: Date.now() + 20_000 });
+        return miss;
+      }
+
+      const payload = (await upstream.json()) as {
+        ac?: Array<{
+          hex?: string;
+          flight?: string;
+          r?: string;
+          t?: string;
+          lat?: number;
+          lon?: number;
+          alt_baro?: number | 'ground';
+          alt_geom?: number;
+          gs?: number;
+          track?: number;
+          squawk?: string;
+        }>;
+      };
+
+      const ac = Array.isArray(payload.ac)
+        ? payload.ac.find(
+            (item) => typeof item.lat === 'number' && typeof item.lon === 'number',
+          ) || payload.ac[0]
+        : undefined;
+
+      if (ac && typeof ac.lat === 'number' && typeof ac.lon === 'number') {
+        const altFt =
+          typeof ac.alt_baro === 'number'
+            ? Math.round(ac.alt_baro)
+            : typeof ac.alt_geom === 'number'
+              ? Math.round(ac.alt_geom)
+              : 0;
+        const speedKmh = typeof ac.gs === 'number' ? Math.round(ac.gs * 1.852) : undefined;
+        const hit: LiveFlightTelemetry = {
+          callsign,
+          live: true,
+          source: 'adsb.lol',
+          registration: typeof ac.r === 'string' ? ac.r.trim() : undefined,
+          aircraftType: typeof ac.t === 'string' ? ac.t.trim() : undefined,
+          icao24: typeof ac.hex === 'string' ? ac.hex.trim().toUpperCase() : undefined,
+          lat: ac.lat,
+          lng: ac.lon,
+          altitudeFt: altFt,
+          speedKmh,
+          headingDeg: typeof ac.track === 'number' ? Math.round(ac.track) : undefined,
+          squawk: typeof ac.squawk === 'string' ? ac.squawk : undefined,
+          checkedAt,
+        };
+        liveFlightCache.set(callsign, { data: hit, expiresAt: Date.now() + LIVE_FLIGHT_CACHE_MS });
+        return hit;
+      }
+
+      const idle: LiveFlightTelemetry = {
+        callsign,
+        live: false,
+        source: 'adsb.lol',
+        checkedAt,
+      };
+      liveFlightCache.set(callsign, { data: idle, expiresAt: Date.now() + LIVE_FLIGHT_CACHE_MS });
+      return idle;
+    } catch {
+      const errFallback: LiveFlightTelemetry = {
+        callsign,
+        live: false,
+        source: 'unavailable',
+        checkedAt,
+      };
+      liveFlightCache.set(callsign, { data: errFallback, expiresAt: Date.now() + 15_000 });
+      return errFallback;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  app.get('/api/flights/live', async (req: Request, res: Response) => {
+    const rawParam = typeof req.query.callsigns === 'string' ? req.query.callsigns : '';
+    const tokens = rawParam
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter((s) => /^[A-Z0-9]{3,8}$/.test(s))
+      .slice(0, 14);
+
+    if (tokens.length === 0) {
+      res.status(400).json({ error: 'Provide at least one valid ICAO callsign.' });
+      return;
+    }
+
+    const results = await Promise.all(tokens.map((cs) => lookupSingleCallsign(cs)));
+    const byCallsign: Record<string, LiveFlightTelemetry> = {};
+    for (const item of results) {
+      byCallsign[item.callsign] = item;
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      checkedAt: new Date().toISOString(),
+      flights: byCallsign,
+    });
+  });
+
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });

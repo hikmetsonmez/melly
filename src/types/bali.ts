@@ -2,6 +2,7 @@ export type NavSection =
   | 'explore'
   | 'translator'
   | 'itinerary'
+  | 'flights'
   | 'calculator'
   | 'visited'
   | 'emergency'

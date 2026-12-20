@@ -7,6 +7,7 @@ import { BrandIcon } from './components/BrandIcon';
 import { EmergencySection } from './components/EmergencySection';
 import { ExpenseCalculatorSection } from './components/ExpenseCalculatorSection';
 import { ExploreSection } from './components/ExploreSection';
+import { FlightsTrackerSection } from './components/FlightsTrackerSection';
 import { ItineraryPlanner } from './components/ItineraryPlanner';
 import { LanguageFlagStrip } from './components/LanguageFlagStrip';
 import { MemberAuthModal, type AuthModalMode } from './components/MemberAuthModal';
@@ -116,16 +117,23 @@ export default function App() {
   const skipNextSyncRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
 
-  const primaryNavItems: Array<{ id: 'explore' | 'translator' | 'itinerary'; label: string }> = [
+  const flightsNavLabel = lang === 'tr' ? 'Uçuşlar' : lang === 'de' ? 'Flüge' : 'Flights';
+
+  const primaryNavItems: Array<{
+    id: 'explore' | 'translator' | 'itinerary' | 'flights';
+    label: string;
+  }> = [
     { id: 'explore', label: t.nav.explore },
     { id: 'translator', label: t.nav.translator },
     { id: 'itinerary', label: t.nav.itinerary },
+    { id: 'flights', label: flightsNavLabel },
   ];
 
   const footerNavItems: Array<{ id: NavSection; label: string }> = [
     { id: 'explore', label: t.nav.explore },
     { id: 'translator', label: t.nav.translator },
     { id: 'itinerary', label: t.nav.itinerary },
+    { id: 'flights', label: flightsNavLabel },
     { id: 'calculator', label: t.memberPanel.tabExpenses },
     { id: 'visited', label: t.nav.visited },
     { id: 'member', label: t.nav.memberPanel },
@@ -579,7 +587,7 @@ export default function App() {
           {/* Zone 2: Clean single-line navigation links + merged My Trip slideable menu */}
           <nav
             aria-label={t.nav.mainAria}
-            className="hidden md:flex items-center gap-7"
+            className="hidden md:flex items-center gap-5 lg:gap-6"
           >
             {primaryNavItems.map((item) => {
               const active = activeSection === item.id;
@@ -834,6 +842,8 @@ export default function App() {
                 onOpenSpotDetail={handleOpenSpotDetail}
               />
             )}
+
+            {activeSection === 'flights' && <FlightsTrackerSection />}
 
             {activeSection === 'visited' && (
               <VisitedSection
