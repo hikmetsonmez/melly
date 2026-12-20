@@ -428,8 +428,16 @@ export function MemberPanelSection({
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <button
                 type="button"
+                onClick={() => setActiveTab('expenses')}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E5A93B] hover:bg-[#F2BC57] text-[#07110E] text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Calculator className="h-4 w-4" aria-hidden="true" />
+                <span>{t.memberPanel.tabExpenses}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('itinerary')}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#152B23] hover:bg-[#1E3B30] border border-[#244236] text-xs sm:text-sm font-semibold text-[#F3F5F2] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#152B23] hover:bg-[#1E3B30] border border-[#244236] text-xs sm:text-sm font-semibold text-[#F3F5F2] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <CalendarDays className="h-4 w-4 text-[#E5A93B]" aria-hidden="true" />
                 <span>{t.nav.itinerary}</span>
@@ -438,7 +446,7 @@ export function MemberPanelSection({
                 type="button"
                 onClick={() => void handleSignOutClick()}
                 disabled={signingOut}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#07110E] hover:bg-[#241215] border border-[#244236] hover:border-[#7F1D1D] text-xs sm:text-sm font-semibold text-[#B5C8BF] hover:text-[#FCA5A5] transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#07110E] hover:bg-[#241215] border border-[#244236] hover:border-[#7F1D1D] text-xs sm:text-sm font-semibold text-[#B5C8BF] hover:text-[#FCA5A5] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>{signingOut ? t.nav.signingOut : t.memberPanel.signOutBtn}</span>

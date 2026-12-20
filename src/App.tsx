@@ -588,6 +588,21 @@ export default function App() {
               );
             })}
 
+            <button
+              type="button"
+              onClick={() => openMemberPanel('expenses')}
+              aria-current={
+                activeSection === 'member' && memberPanelTab === 'expenses' ? 'page' : undefined
+              }
+              className={`py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                activeSection === 'member' && memberPanelTab === 'expenses'
+                  ? 'text-[#F3F5F2] border-[#E5A93B]'
+                  : 'text-[#8BA398] border-transparent hover:text-[#F3F5F2] hover:border-[#2A493D]'
+              }`}
+            >
+              {t.memberPanel.tabExpenses}
+            </button>
+
             <DesktopMyTripMenu
               activeSection={activeSection}
               visitedCount={visitedCount}
@@ -675,10 +690,27 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => openMemberPanel('favorites')}
-            aria-current={activeSection === 'member' ? 'page' : undefined}
+            onClick={() => openMemberPanel('expenses')}
+            aria-current={
+              activeSection === 'member' && memberPanelTab === 'expenses' ? 'page' : undefined
+            }
             className={`text-xs font-semibold whitespace-nowrap shrink-0 h-full border-b-2 transition-colors cursor-pointer ${
-              activeSection === 'member'
+              activeSection === 'member' && memberPanelTab === 'expenses'
+                ? 'text-[#E5A93B] border-[#E5A93B]'
+                : 'text-[#8BA398] border-transparent'
+            }`}
+          >
+            {t.memberPanel.tabExpenses}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openMemberPanel('favorites')}
+            aria-current={
+              activeSection === 'member' && memberPanelTab !== 'expenses' ? 'page' : undefined
+            }
+            className={`text-xs font-semibold whitespace-nowrap shrink-0 h-full border-b-2 transition-colors cursor-pointer ${
+              activeSection === 'member' && memberPanelTab !== 'expenses'
                 ? 'text-[#E5A93B] border-[#E5A93B]'
                 : 'text-[#8BA398] border-transparent'
             }`}
